@@ -56,6 +56,13 @@ type Expense struct {
 	CreatedAt        time.Time  `json:"createdAt"`
 }
 
+// IsPayment reports whether the expense is money actually spent. A recurring expense that was
+// entered as "already paid" is both the payment (Date) and the template for the next one
+// (NextDue after Date); one entered for the future only is a template (NextDue == Date).
+func (e Expense) IsPayment() bool {
+	return !e.Recurring || e.NextDue == nil || !e.NextDue.Equal(e.Date)
+}
+
 type UserPreference struct {
 	ID    uint   `json:"id" gorm:"primaryKey"`
 	Key   string `json:"key" gorm:"uniqueIndex"`

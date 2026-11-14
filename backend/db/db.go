@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"roadlog/models"
 
+	"github.com/glebarez/sqlite"
 	"golang.org/x/crypto/bcrypt"
-	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 )
 
@@ -19,7 +19,10 @@ func Init() {
 	}
 	os.MkdirAll(filepath.Dir(path), 0o755)
 	var err error
-	DB, err = gorm.Open(sqlite.Open(path), &gorm.Config{})
+	// Pure-Go SQLite (no cgo): one static binary for amd64, arm64 and arm32.
+	// _time_format=sqlite writes dates as "2006-01-02 15:04:05.999999999-07:00", the same text
+	// the previous cgo driver wrote, so date filters keep matching existing databases.
+	DB, err = gorm.Open(sqlite.Open(path+"?_time_format=sqlite"), &gorm.Config{})
 	if err != nil {
 		panic("failed to connect database")
 	}

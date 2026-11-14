@@ -98,15 +98,22 @@ func GetDashboard(c *gin.Context) {
 		d.TotalDistance += max - vOdoMin[vid]
 	}
 
-	// Add expenses (exclude recurring templates)
+	// Add expenses: real payments only (Expense.IsPayment - future-only recurring templates are out)
 	var expenses []models.Expense
-	qe := db.DB.Where("vehicle_id IN ? AND recurring = ?", statsVehicleIDs, false).Order("date desc")
+	qe := db.DB.Where("vehicle_id IN ?", statsVehicleIDs).Order("date desc")
 	if from != "" && to != "" {
 		qe = qe.Where("date >= ? AND date <= ?", from+"T00:00:00Z", to+"T23:59:59Z")
 	} else if from != "" {
 		qe = qe.Where("date >= ?", from+"T00:00:00Z")
 	}
 	qe.Find(&expenses)
+	paid := expenses[:0]
+	for _, e := range expenses {
+		if e.IsPayment() {
+			paid = append(paid, e)
+		}
+	}
+	expenses = paid
 	for _, e := range expenses {
 		d.TotalSpent += e.Amount
 		d.ExpenseSpent += e.Amount

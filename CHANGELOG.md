@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.11.0 (2026-11-14)
+
+- Fix: a recurring expense entered as already paid (e.g. a yearly tax paid in the past) now counts in the dashboard spending overview and in History. Before, only the vehicle page counted it. All three use the same rule now: only a future-only recurring template is left out (#1)
+- Money is formatted the way each currency is written - `1.234,56 €`, `$1,234.56`, `1 234,56 Kč` - instead of number + symbol; Chilean peso (CLP) added (#1)
+- Pure-Go SQLite driver (no cgo): Docker images are now built for amd64, arm64 and arm/v7 (Raspberry Pi 2/3, 32-bit). Existing databases work unchanged: dates are written in the same format as before (#1)
+
 ## v0.10.2 (2026-09-13)
 
 - Dashboard filters (period, cost/distance, breakdown, hidden cars, show-days, show-values) now persist across page refresh

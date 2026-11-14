@@ -198,7 +198,20 @@ function toggleViewMode(){viewMode=viewMode==='auto'?'mobile':viewMode==='mobile
 applyViewMode();
 window.addEventListener('resize',()=>{if(viewMode==='auto'){const was=document.body.classList.contains('vm-desktop');applyViewMode();if(was!==document.body.classList.contains('vm-desktop')&&document.getElementById('app'))render();}});
 
-const currencies={EUR:'€',USD:'$',GBP:'£',CZK:'Kč',PLN:'zł',CHF:'CHF',SEK:'kr',NOK:'kr',DKK:'kr',HUF:'Ft'};
+const currencies={EUR:'€',USD:'$',GBP:'£',CZK:'Kč',PLN:'zł',CHF:'CHF',SEK:'kr',NOK:'kr',DKK:'kr',HUF:'Ft',CLP:'$'};
+// Money is formatted the way the currency is written where it is used (1.234,56 € / $1,234.56 /
+// 1 234,56 Kč), not "number + symbol". Unknown codes fall back to the browser locale.
+const currLocale={EUR:'de-DE',USD:'en-US',GBP:'en-GB',CZK:'cs-CZ',PLN:'pl-PL',CHF:'de-CH',SEK:'sv-SE',NOK:'nb-NO',DKK:'da-DK',HUF:'hu-HU',CLP:'es-CL'};
+let currCode='EUR';
+const fmtCache={};
+function money(v,dec=2){
+  const k=currCode+'|'+dec;
+  if(!fmtCache[k]){try{fmtCache[k]=new Intl.NumberFormat(currLocale[currCode],{style:'currency',currency:currCode,minimumFractionDigits:dec,maximumFractionDigits:dec})}catch(e){fmtCache[k]={format:x=>(+x).toFixed(dec)+' '+currCode}}}
+  return fmtCache[k].format(+v||0);
+}
+// same rule as Expense.IsPayment on the server: a future-only recurring template is not money spent
+function isPayment(e){return !e.recurring||!e.nextDue||new Date(e.nextDue).getTime()!==new Date(e.date).getTime()}
+function setCurrency(code){currCode=(code||'EUR').toUpperCase();curr=currencies[currCode]||currCode;}
 let curr='€';
 let volUnit='L';
 let distUnit='km';
@@ -317,7 +330,7 @@ function renderHistoryList(){
   });
   const sum=filtered.reduce((s,it)=>s+(it.amount||0),0);
   const sm=document.getElementById('hist-summary');
-  if(sm)sm.textContent=filtered.length+' entr'+(filtered.length===1?'y':'ies')+' · '+sum.toFixed(2)+curr;
+  if(sm)sm.textContent=filtered.length+' entr'+(filtered.length===1?'y':'ies')+' · '+money(sum,2);
   if(!filtered.length){el.innerHTML='<p class="empty">No entries match these filters.</p>';return}
   el.innerHTML=filtered.map(it=>{
     const dot='<span style="width:10px;height:10px;border-radius:50%;background:'+(it.vehicleColor||'#3b82f6')+';display:inline-block;flex-shrink:0"></span>';
@@ -326,13 +339,13 @@ function renderHistoryList(){
     const icon=isFuel?'⛽':'🧾';
     const click=isFuel?('histEditFillup('+it.id+','+it.vehicleId+')'):('editExpense('+it.id+','+it.vehicleId+')');
     const mid=isFuel
-      ?(it.station||'—')+' <span style="color:var(--muted);font-size:.8rem">· '+(it.fuelAmount||0).toFixed(1)+' @ '+(it.pricePerUnit||0).toFixed(3)+curr+'</span>'
+      ?(it.station||'—')+' <span style="color:var(--muted);font-size:.8rem">· '+(it.fuelAmount||0).toFixed(1)+' @ '+money((it.pricePerUnit||0),3)+'</span>'
       :(it.category||'Expense')+(it.notes?' <span style="color:var(--muted);font-size:.8rem">· '+it.notes+'</span>':'');
     return '<div class="card hist-row" onclick="'+click+'">'
       +'<span style="font-size:1.1rem">'+icon+'</span>'
       +'<div style="flex:1;min-width:0"><div style="display:flex;align-items:center;gap:.4rem">'+dot+'<strong style="font-size:.85rem">'+(it.vehicleName||'—')+'</strong><span style="color:var(--muted);font-size:.75rem">'+day+'</span></div>'
       +'<div style="font-size:.85rem;margin-top:.15rem">'+mid+'</div></div>'
-      +'<div style="font-weight:700;white-space:nowrap">'+(it.amount||0).toFixed(2)+curr+'</div></div>';
+      +'<div style="font-weight:700;white-space:nowrap">'+money((it.amount||0),2)+'</div></div>';
   }).join('');
 }
 
@@ -452,7 +465,7 @@ async function render(pushState=true){
     const canDay=range&&_spanDays<=62;
     const daily=canDay&&state.dashDaily;
     const qp=range?`?from=${range.from}&to=${range.to}${daily?'&bucket=day':''}`:'';
-    try{state.dashboard=await api('/dashboard'+qp);state.dashAll=await api('/dashboard');const st=await api('/settings');curr=currencies[st.currency]||st.currency;volUnit=st.volumeUnit||'L';distUnit=st.distanceUnit||'km';dateFmt=st.dateFormat||dateFmt;state.vehicles=await api('/vehicles')}catch(e){return}
+    try{state.dashboard=await api('/dashboard'+qp);state.dashAll=await api('/dashboard');const st=await api('/settings');setCurrency(st.currency);volUnit=st.volumeUnit||'L';distUnit=st.distanceUnit||'km';dateFmt=st.dateFormat||dateFmt;state.vehicles=await api('/vehicles')}catch(e){return}
     const d=state.dashboard;d.monthly=d.monthly||[];const allTime=state.dashAll;
     const PERIODS=[['month','This Month'],['lastmonth','Last Month'],['30days','Last 30 Days'],['last3months','Last 3 Months'],['last6months','Last 6 Months'],['year','This Year'],['lastyear','Last Year'],['all','All Time'],['custom','Custom…']];
     const periodLabel=(PERIODS.find(p=>p[0]===(state.period||'year'))||['','This Year'])[1];
@@ -471,10 +484,10 @@ async function render(pushState=true){
     ${state.period==='custom'?`<div style="display:flex;gap:.5rem;margin-bottom:1rem"><input type="date" value="${state.customFrom}" onchange="state.customFrom=this.value;render()" style="flex:1;padding:.4rem;border:1px solid var(--border);border-radius:.4rem;background:var(--bg);color:var(--text)"><input type="date" value="${state.customTo}" onchange="state.customTo=this.value;render()" style="flex:1;padding:.4rem;border:1px solid var(--border);border-radius:.4rem;background:var(--bg);color:var(--text)"></div>`:''}
     <div id="due-soon-section"></div>
     <div class="summary">
-      <div class="hero"><div class="big">${d.totalSpent.toFixed(0)}${curr}</div><div class="sub">this period · all-time ${allTime.totalSpent.toFixed(0)}${curr}</div></div>
+      <div class="hero"><div class="big">${money(d.totalSpent,0)}</div><div class="sub">this period · all-time ${money(allTime.totalSpent,0)}</div></div>
       <div class="mini">
-        <div class="m"><div class="mv fuel">${d.fuelSpent.toFixed(0)}${curr}</div><div class="ml">Fuel</div></div>
-        <div class="m"><div class="mv exp">${d.expenseSpent.toFixed(0)}${curr}</div><div class="ml">Expenses</div></div>
+        <div class="m"><div class="mv fuel">${money(d.fuelSpent,0)}</div><div class="ml">Fuel</div></div>
+        <div class="m"><div class="mv exp">${money(d.expenseSpent,0)}</div><div class="ml">Expenses</div></div>
         <div class="m"><div class="mv">${d.totalDistance?d.totalDistance.toFixed(0):'—'}</div><div class="ml">${distUnit} driven</div></div>
         <div class="m"><div class="mv">${d.totalFillups}</div><div class="ml">Fill-ups</div></div>
       </div>
@@ -514,7 +527,7 @@ async function render(pushState=true){
       const visible=pv.filter(v=>!hidden.includes(v.vehicleId));
       const valOf=vm=>{if(!vm)return 0;if(metric==='distance')return vm.distance||0;if(costType==='fuel')return vm.fuelSpent||0;if(costType==='expense')return vm.expenseSpent||0;return vm.totalSpent||0;};
       let max=1;months.forEach(m=>visible.forEach(v=>{const vm=(v.monthly||[]).find(x=>x.month===m.month);const val=valOf(vm);if(val>max)max=val;}));
-      const legend=pv.map((v,i)=>{const c=v.color||colors[i%colors.length];const off=hidden.includes(v.vehicleId);const tot=(v.monthly||[]).reduce((s,m)=>s+valOf(m),0);const totTxt=metric==='cost'?tot.toFixed(0)+curr:tot.toFixed(0)+' '+distUnit;return '<div class="veh-chip '+(off?'off':'')+'" onclick="toggleDashVehicle('+v.vehicleId+')"><span class="dot" style="background:'+c+'"></span><strong>'+v.vehicleName+'</strong> <span style="color:var(--muted)">'+totTxt+'</span></div>';}).join('');
+      const legend=pv.map((v,i)=>{const c=v.color||colors[i%colors.length];const off=hidden.includes(v.vehicleId);const tot=(v.monthly||[]).reduce((s,m)=>s+valOf(m),0);const totTxt=metric==='cost'?money(tot,0):tot.toFixed(0)+' '+distUnit;return '<div class="veh-chip '+(off?'off':'')+'" onclick="toggleDashVehicle('+v.vehicleId+')"><span class="dot" style="background:'+c+'"></span><strong>'+v.vehicleName+'</strong> <span style="color:var(--muted)">'+totTxt+'</span></div>';}).join('');
       const barsHtml=months.map(m=>{
         let g='';
         // one slot per visible car every month (zero -> faint baseline stub) so groups stay aligned;
@@ -525,16 +538,16 @@ async function render(pushState=true){
           const val=valOf(vm);
           const h=(val/max*72).toFixed(1);
           const cost=vm?(vm.totalSpent||0):0,km=vm?(vm.distance||0):0;
-          const tip=v.vehicleName+' · '+formatBucket(m.month,daily)+' · '+cost.toFixed(2)+curr+' · '+km.toFixed(1)+' '+distUnit;
+          const tip=v.vehicleName+' · '+formatBucket(m.month,daily)+' · '+money(cost,2)+' · '+km.toFixed(1)+' '+distUnit;
           const tiny=val>0&&Math.round(val)<1;
-          const valTxt=metric==='cost'?(tiny?'<1'+curr:Math.round(val)+curr):(tiny?'<1':String(Math.round(val)));
+          const valTxt=metric==='cost'?(tiny?'<'+money(1,0):money(val,0)):(tiny?'<1':String(Math.round(val)));
           g+='<div class="gbar bar-tip'+(val>0?'':' zero')+'" style="height:'+h+'%;background:'+c+';min-height:'+(val>0?'3px':'2px')+'" data-tip="'+tip+'">'+(state.dashShowValues!==false?'<span class="gbar-val">'+valTxt+'</span>':'')+'</div>';
         });
         const lbl=daily?(m.month.slice(8)+'/'+m.month.slice(5,7)):(m.month.slice(5)+'/'+m.month.slice(2,4));
         return '<div class="month-col"><div class="bar-group">'+(g||'<div style="width:1px"></div>')+'</div><div class="month-lbl">'+lbl+'</div></div>';
       }).join('');
       let footTotal=0;pv.forEach(v=>(v.monthly||[]).forEach(m=>footTotal+=valOf(m)));
-      const foot=metric==='cost'?('Period total: '+footTotal.toFixed(0)+curr):('Period distance: '+footTotal.toFixed(0)+' '+distUnit);
+      const foot=metric==='cost'?('Period total: '+money(footTotal,0)):('Period distance: '+footTotal.toFixed(0)+' '+distUnit);
       return '<div class="veh-legend">'+legend+'</div><div class="chart-bars">'+barsHtml+'</div><div class="chart-foot">'+foot+'</div>';
     })():'<p class="empty">No data for this period.</p>'}
     </div>
@@ -545,7 +558,7 @@ async function render(pushState=true){
     requestAnimationFrame(()=>{const cb=document.querySelector('.chart-bars');if(cb)cb.scrollLeft=cb.scrollWidth;});
 
   } else if(state.page==='history'){
-    try{state.history=await api('/history');state.vehicles=await api('/vehicles');const st=await api('/settings');curr=currencies[st.currency]||st.currency;volUnit=st.volumeUnit||'L';distUnit=st.distanceUnit||'km';dateFmt=st.dateFormat||dateFmt}catch(e){return}
+    try{state.history=await api('/history');state.vehicles=await api('/vehicles');const st=await api('/settings');setCurrency(st.currency);volUnit=st.volumeUnit||'L';distUnit=st.distanceUnit||'km';dateFmt=st.dateFormat||dateFmt}catch(e){return}
     if(!state.hfHiddenCars)state.hfHiddenCars=[];
     if(!state.hfHiddenStations)state.hfHiddenStations=[];
     if(!state.hfHiddenTypes)state.hfHiddenTypes=[];
@@ -592,19 +605,19 @@ async function render(pushState=true){
     const cFrom=range?range.from:(chartData[0]?chartData[0].date.slice(0,10):'');
     const cTo=range?range.to:(chartData.length?chartData[chartData.length-1].date.slice(0,10):'');
     let expenses=[];try{expenses=await api(`/vehicles/${state.vehicleId}/expenses`)}catch(e){}
-    const expTotal=expenses.filter(e=>(!e.recurring||e.nextDue!==e.date)&&(!range||e.date>=range.from&&e.date<=range.to+'T23:59:59Z')).reduce((s,e)=>s+e.amount,0);
-    const expAllTotal=expenses.filter(e=>!e.recurring||e.nextDue!==e.date).reduce((s,e)=>s+e.amount,0);
+    const expTotal=expenses.filter(e=>isPayment(e)&&(!range||e.date>=range.from&&e.date<=range.to+'T23:59:59Z')).reduce((s,e)=>s+e.amount,0);
+    const expAllTotal=expenses.filter(isPayment).reduce((s,e)=>s+e.amount,0);
     app.innerHTML=`${navBar('vehicles')}<div class="header"><button class="back" onclick="state.page='vehicles';render()">← Back</button><button class="btn btn-sm" style="background:var(--border)" onclick="editVehicle(${state.vehicleId})">✏️</button></div>
     <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem"><button class="btn btn-primary btn-sm" onclick="goFillup()">+ Fill-up</button><button class="btn btn-sm" style="background:#10b981" onclick="goExpense()">+ Expense</button><button class="btn btn-sm" style="background:var(--border)" onclick="syncEVCC(${state.vehicleId})">⚡ Sync EVCC</button><button class="btn btn-sm" style="background:var(--border)" onclick="startImportSelect(${state.vehicleId})">⬆ Import</button><button class="btn btn-sm" style="background:var(--border)" onclick="exportCSV(${state.vehicleId})">⬇ Fuel CSV</button><button class="btn btn-sm" style="background:var(--border)" onclick="exportExpenseCSV(${state.vehicleId})">⬇ Expense CSV</button></div>
     <div class="header"><h2 style="margin:0">${vehicle.name}</h2><select class="period-select" onchange="state.vPeriod=this.value;render()"><option value="month" ${state.vPeriod==='month'?'selected':''}>This Month</option><option value="lastmonth" ${state.vPeriod==='lastmonth'?'selected':''}>Last Month</option><option value="30days" ${state.vPeriod==='30days'?'selected':''}>Last 30 Days</option><option value="year" ${state.vPeriod==='year'?'selected':''}>This Year</option><option value="lastyear" ${state.vPeriod==='lastyear'?'selected':''}>Last Year</option><option value="all" ${state.vPeriod==='all'?'selected':''}>All Time</option><option value="custom" ${state.vPeriod==='custom'?'selected':''}>Custom...</option></select></div>
     ${state.vPeriod==='custom'?`<div style="display:flex;gap:.5rem;margin-bottom:1rem"><input type="date" value="${state.vCustomFrom||''}" onchange="state.vCustomFrom=this.value;render()" style="flex:1;padding:.4rem;border:1px solid var(--border);border-radius:.4rem;background:var(--bg);color:var(--text)"><input type="date" value="${state.vCustomTo||''}" onchange="state.vCustomTo=this.value;render()" style="flex:1;padding:.4rem;border:1px solid var(--border);border-radius:.4rem;background:var(--bg);color:var(--text)"></div>`:''}
-    <div class="stats"><div class="stat-card"><div class="value">${s.totalFillups}</div><div class="label">Fill-ups</div></div><div class="stat-card"><div class="value">${(s.totalSpent+expTotal).toFixed(0)}${curr}</div><div class="label">Within Period</div></div><div class="stat-card"><div class="value">${(sAll.totalSpent+expAllTotal).toFixed(0)}${curr}</div><div class="label">Total</div></div><div class="stat-card"><div class="value">${s.avgConsumption.toFixed(1)}</div><div class="label">${u.consumption}</div></div><div class="stat-card"><div class="value">${s.totalDistance.toFixed(0)}</div><div class="label">${distUnit} driven</div></div></div>
+    <div class="stats"><div class="stat-card"><div class="value">${s.totalFillups}</div><div class="label">Fill-ups</div></div><div class="stat-card"><div class="value">${money((s.totalSpent+expTotal),0)}</div><div class="label">Within Period</div></div><div class="stat-card"><div class="value">${money((sAll.totalSpent+expAllTotal),0)}</div><div class="label">Total</div></div><div class="stat-card"><div class="value">${s.avgConsumption.toFixed(1)}</div><div class="label">${u.consumption}</div></div><div class="stat-card"><div class="value">${s.totalDistance.toFixed(0)}</div><div class="label">${distUnit} driven</div></div></div>
     ${(vehicle.fuelType==='Electric'||vehicle.fuelType==='Plugin Hybrid')?'<div id="ev-dashboard"></div>':''}
     ${(consumption.length>1||chartData.length>1)&&canDayV?`<div style="display:flex;justify-content:flex-end;margin-bottom:.4rem"><div class="seg mini"><button class="${!vDaily?'on':''}" onclick="state.vDaily=false;render()">Month</button><button class="${vDaily?'on':''}" onclick="state.vDaily=true;render()">Day</button></div></div>`:''}
     ${consumption.length>1?`<div class="chart-card"><div class="chart-head"><h3>Consumption (${u.consumption})</h3></div>${bucketChart(consumption,'consumption','avg','#10b981',v=>v.toFixed(1),cFrom,cTo,vDaily)}</div>`:''}
-    ${chartData.length>1?`<div class="chart-card"><div class="chart-head"><h3>Price Trend (${curr}/${u.unit})</h3></div>${bucketChart(chartData,'pricePerUnit','avg','#f59e0b',v=>v.toFixed(2)+curr,cFrom,cTo,vDaily)}</div>`:''}
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap"><h2>Fill-up History</h2><div style="display:flex;gap:.5rem;align-items:center">${(()=>{const sts=[...new Set(state.fillups.filter(f=>f.station).map(f=>baseStation(f.station)).filter(Boolean))].sort();return sts.length?'<select style="padding:.3rem .5rem;border:1px solid var(--border);border-radius:.5rem;background:var(--bg);color:var(--text);font-size:.8rem" onchange="state.fFilterStation=this.value;state.fPage=1;render()"><option value="">All stations</option>'+sts.map(s=>'<option value="'+s.replace(/"/g,'&quot;')+'" '+(state.fFilterStation===s?'selected':'')+'>'+s+'</option>').join('')+'</select>':''})()}${state.fillups.length?'<button class="btn btn-sm" style="background:var(--border)" onclick="toggleBulkSelect(\'fillups\')">☑ Select</button>':''}</div></div><div id="bulk-fillups-bar" style="display:none;margin-bottom:.5rem"><button class="btn btn-sm" style="background:#ef4444" onclick="bulkDeleteFillups()">🗑 Delete Selected</button> <button class="btn btn-sm" style="background:var(--border)" onclick="toggleBulkSelect('fillups')">Cancel</button></div>${(()=>{const ff=state.fFilterStation?state.fillups.filter(f=>baseStation(f.station)===state.fFilterStation):state.fillups;const pg=state.fPage||1,ps=10,total=ff.length,pages=Math.ceil(total/ps),items=ff.slice((pg-1)*ps,pg*ps);return items.length?items.map(f=>`<div class="card" onclick="state.bulkMode==='fillups'?toggleCheck('bf_${f.id}'):editFillup(${f.id})"><div style="display:flex;align-items:center;gap:.5rem"><input type="checkbox" id="bf_${f.id}" data-id="${f.id}" class="bulk-f" style="display:none" onclick="event.stopPropagation()"><div style="flex:1"><div style="display:flex;justify-content:space-between"><strong>${formatDate(f.date)}</strong><span style="color:var(--accent)">${f.totalCost.toFixed(2)}${curr}</span></div><div style="font-size:.85rem;color:var(--muted)">${f.odometer.toFixed(0)} ${distUnit} · ${f.fuelAmount.toFixed(1)}${u.unit} @ ${f.pricePerUnit.toFixed(3)}${curr}/${u.unit} · ${f.station||'—'}</div></div></div></div>`).join('')+(pages>1?paginator(pg,pages,'fPage'):''):'<p class="empty">No fill-ups yet.</p>'})()}
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1rem"><h2>Expenses</h2>${expenses.length?'<button class="btn btn-sm" style="background:var(--border)" onclick="toggleBulkSelect(\'expenses\')">☑ Select</button>':''}</div><div id="bulk-expenses-bar" style="display:none;margin-bottom:.5rem"><button class="btn btn-sm" style="background:#ef4444" onclick="bulkDeleteExpenses()">🗑 Delete Selected</button> <button class="btn btn-sm" style="background:var(--border)" onclick="toggleBulkSelect('expenses')">Cancel</button></div>${(()=>{const pg=state.ePage||1,ps=10,total=expenses.length,pages=Math.ceil(total/ps),items=expenses.slice((pg-1)*ps,pg*ps);return items.length?items.map(e=>{const icon=e.recurring?(e.recurringActive===false?'<span style="opacity:.4">🔁</span>':'🔁'):'🧾';const badge=e.recurring&&e.recurringActive!==false?` <span style="font-size:.7rem;background:var(--border);border-radius:.3rem;padding:.1rem .3rem">${e.interval} · next ${e.nextDue?formatDate(e.nextDue):''}</span>`:'';return`<div class="card" onclick="state.bulkMode==='expenses'?toggleCheck('be_${e.id}'):editExpense(${e.id},${state.vehicleId})"><div style="display:flex;align-items:center;gap:.5rem"><input type="checkbox" id="be_${e.id}" data-id="${e.id}" class="bulk-e" style="display:none" onclick="event.stopPropagation()"><div style="flex:1"><div style="display:flex;justify-content:space-between"><strong>${icon} ${formatDate(e.date)}${badge}</strong><span style="color:#10b981">${e.amount.toFixed(2)}${curr}</span></div><div style="font-size:.85rem;color:var(--muted)">${e.category} · ${e.notes||'—'}</div></div></div></div>`}).join('')+(pages>1?paginator(pg,pages,'ePage'):''):'<p class="empty">No expenses yet.</p>'})()}
+    ${chartData.length>1?`<div class="chart-card"><div class="chart-head"><h3>Price Trend (${curr}/${u.unit})</h3></div>${bucketChart(chartData,'pricePerUnit','avg','#f59e0b',v=>money(v,2),cFrom,cTo,vDaily)}</div>`:''}
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap"><h2>Fill-up History</h2><div style="display:flex;gap:.5rem;align-items:center">${(()=>{const sts=[...new Set(state.fillups.filter(f=>f.station).map(f=>baseStation(f.station)).filter(Boolean))].sort();return sts.length?'<select style="padding:.3rem .5rem;border:1px solid var(--border);border-radius:.5rem;background:var(--bg);color:var(--text);font-size:.8rem" onchange="state.fFilterStation=this.value;state.fPage=1;render()"><option value="">All stations</option>'+sts.map(s=>'<option value="'+s.replace(/"/g,'&quot;')+'" '+(state.fFilterStation===s?'selected':'')+'>'+s+'</option>').join('')+'</select>':''})()}${state.fillups.length?'<button class="btn btn-sm" style="background:var(--border)" onclick="toggleBulkSelect(\'fillups\')">☑ Select</button>':''}</div></div><div id="bulk-fillups-bar" style="display:none;margin-bottom:.5rem"><button class="btn btn-sm" style="background:#ef4444" onclick="bulkDeleteFillups()">🗑 Delete Selected</button> <button class="btn btn-sm" style="background:var(--border)" onclick="toggleBulkSelect('fillups')">Cancel</button></div>${(()=>{const ff=state.fFilterStation?state.fillups.filter(f=>baseStation(f.station)===state.fFilterStation):state.fillups;const pg=state.fPage||1,ps=10,total=ff.length,pages=Math.ceil(total/ps),items=ff.slice((pg-1)*ps,pg*ps);return items.length?items.map(f=>`<div class="card" onclick="state.bulkMode==='fillups'?toggleCheck('bf_${f.id}'):editFillup(${f.id})"><div style="display:flex;align-items:center;gap:.5rem"><input type="checkbox" id="bf_${f.id}" data-id="${f.id}" class="bulk-f" style="display:none" onclick="event.stopPropagation()"><div style="flex:1"><div style="display:flex;justify-content:space-between"><strong>${formatDate(f.date)}</strong><span style="color:var(--accent)">${money(f.totalCost,2)}</span></div><div style="font-size:.85rem;color:var(--muted)">${f.odometer.toFixed(0)} ${distUnit} · ${f.fuelAmount.toFixed(1)}${u.unit} @ ${money(f.pricePerUnit,3)}/${u.unit} · ${f.station||'—'}</div></div></div></div>`).join('')+(pages>1?paginator(pg,pages,'fPage'):''):'<p class="empty">No fill-ups yet.</p>'})()}
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1rem"><h2>Expenses</h2>${expenses.length?'<button class="btn btn-sm" style="background:var(--border)" onclick="toggleBulkSelect(\'expenses\')">☑ Select</button>':''}</div><div id="bulk-expenses-bar" style="display:none;margin-bottom:.5rem"><button class="btn btn-sm" style="background:#ef4444" onclick="bulkDeleteExpenses()">🗑 Delete Selected</button> <button class="btn btn-sm" style="background:var(--border)" onclick="toggleBulkSelect('expenses')">Cancel</button></div>${(()=>{const pg=state.ePage||1,ps=10,total=expenses.length,pages=Math.ceil(total/ps),items=expenses.slice((pg-1)*ps,pg*ps);return items.length?items.map(e=>{const icon=e.recurring?(e.recurringActive===false?'<span style="opacity:.4">🔁</span>':'🔁'):'🧾';const badge=e.recurring&&e.recurringActive!==false?` <span style="font-size:.7rem;background:var(--border);border-radius:.3rem;padding:.1rem .3rem">${e.interval} · next ${e.nextDue?formatDate(e.nextDue):''}</span>`:'';return`<div class="card" onclick="state.bulkMode==='expenses'?toggleCheck('be_${e.id}'):editExpense(${e.id},${state.vehicleId})"><div style="display:flex;align-items:center;gap:.5rem"><input type="checkbox" id="be_${e.id}" data-id="${e.id}" class="bulk-e" style="display:none" onclick="event.stopPropagation()"><div style="flex:1"><div style="display:flex;justify-content:space-between"><strong>${icon} ${formatDate(e.date)}${badge}</strong><span style="color:#10b981">${money(e.amount,2)}</span></div><div style="font-size:.85rem;color:var(--muted)">${e.category} · ${e.notes||'—'}</div></div></div></div>`}).join('')+(pages>1?paginator(pg,pages,'ePage'):''):'<p class="empty">No expenses yet.</p>'})()}
     <div id="reminders-section"></div>`;
     if(vehicle.fuelType==='Electric'||vehicle.fuelType==='Plugin Hybrid')loadEVDashboard();
     loadRemindersSection();
@@ -819,7 +832,7 @@ async function toggleSetting(key){
   render();
 }
 async function changeCurrency(val){
-  state.settings.currency=val;curr=currencies[val]||val;
+  state.settings.currency=val;setCurrency(val);
   await api('/settings',{method:'PUT',body:JSON.stringify(state.settings)});
   render();
 }
@@ -1063,7 +1076,7 @@ async function loadEVCCSources(){
   const el=document.getElementById('evcc-sources');if(!el)return;
   const sources=await api(`/vehicles/${state.vehicleId}/evcc`);
   if(!sources||!sources.length){el.innerHTML='<p style="font-size:.85rem;color:var(--muted)">No EVCC sources configured yet.</p>';return}
-  el.innerHTML=sources.map(s=>`<div class="setting-row"><div><strong>${s.label}</strong><div style="font-size:.75rem;color:var(--muted)">${s.url} · ${s.evccVehicle||'any vehicle'} · ${s.evccLoadpoint||'any loadpoint'}<br>Since: ${s.syncSince||'all'} · Auto-sync: ${s.autoSync?s.syncTime:'off'}${s.fallbackPrice?' · Fallback: '+curr+s.fallbackPrice+'/kWh':''}</div></div><div style="display:flex;gap:.25rem"><button class="btn btn-sm" style="background:var(--border)" onclick="editEVCCSource(${s.id})">✏️</button><button class="btn btn-sm" style="background:#ef4444" onclick="deleteEVCCSource(${s.id})">✕</button></div></div>`).join('')+'<div id="evcc-edit-form"></div>';
+  el.innerHTML=sources.map(s=>`<div class="setting-row"><div><strong>${s.label}</strong><div style="font-size:.75rem;color:var(--muted)">${s.url} · ${s.evccVehicle||'any vehicle'} · ${s.evccLoadpoint||'any loadpoint'}<br>Since: ${s.syncSince||'all'} · Auto-sync: ${s.autoSync?s.syncTime:'off'}${s.fallbackPrice?' · Fallback: '+money(s.fallbackPrice,3)+'/kWh':''}</div></div><div style="display:flex;gap:.25rem"><button class="btn btn-sm" style="background:var(--border)" onclick="editEVCCSource(${s.id})">✏️</button><button class="btn btn-sm" style="background:#ef4444" onclick="deleteEVCCSource(${s.id})">✕</button></div></div>`).join('')+'<div id="evcc-edit-form"></div>';
 }
 async function deleteEVCCSource(id){
   await api(`/evcc/${id}`,{method:'DELETE'});loadEVCCSources();
@@ -1128,10 +1141,10 @@ async function loadEVDashboard(){
   el.innerHTML=`<div class="chart-section" style="margin-top:1rem">
     <h3>⚡ EV Solar Dashboard</h3>
     <div class="stats" style="margin-bottom:1rem">
-      <div class="stat-card"><div class="value" style="color:#10b981">${ev.totalSaved.toFixed(0)}${curr}</div><div class="label">Saved vs Grid</div></div>
+      <div class="stat-card"><div class="value" style="color:#10b981">${money(ev.totalSaved,0)}</div><div class="label">Saved vs Grid</div></div>
       <div class="stat-card"><div class="value">${solarPct}%</div><div class="label">Solar Charged</div></div>
       <div class="stat-card"><div class="value">${ev.totalEnergy.toFixed(0)} kWh</div><div class="label">Total Charged</div></div>
-      <div class="stat-card"><div class="value">${ev.costPerKm?(ev.costPerKm.toFixed(2)+curr):'—'}</div><div class="label">Cost/${distUnit}</div></div>
+      <div class="stat-card"><div class="value">${ev.costPerKm?(money(ev.costPerKm,2)):'—'}</div><div class="label">Cost/${distUnit}</div></div>
     </div>
     <div style="margin-bottom:1rem">
       <div style="font-size:.85rem;color:var(--muted);margin-bottom:.25rem">Energy Source</div>
@@ -1143,7 +1156,7 @@ async function loadEVDashboard(){
     ${monthly.length?`<div style="font-size:.85rem;color:var(--muted);margin-bottom:.35rem">Monthly Charging</div>
     ${(()=>{const keys=monthRange(monthly[0].month,monthly[monthly.length-1].month);const byKey={};monthly.forEach(m=>byKey[m.month]=m);const mx=Math.max.apply(null,monthly.map(m=>m.energy).concat(0.0001));const bars=keys.map(k=>{const m=byKey[k];const energy=m?m.energy:0;const sp=m?m.solarPct:0;const h=(energy/mx*72).toFixed(1);const lbl=k.slice(5)+'/'+k.slice(2,4);const vl=energy>0?(Math.round(energy)<1?'<1':String(Math.round(energy))):'';const tip=formatBucket(k,false)+': '+energy.toFixed(1)+' kWh · '+sp.toFixed(0)+'% solar';return '<div class="month-col"><div class="bar-group"><div class="gbar bar-tip'+(energy>0?'':' zero')+'" style="height:'+h+'%;min-height:'+(energy>0?'3px':'2px')+';background:#6b7280;display:flex;flex-direction:column-reverse;overflow:hidden" data-tip="'+tip+'"><div style="height:'+sp.toFixed(0)+'%;width:100%;background:#10b981"></div>'+(vl?'<span class="gbar-val">'+vl+'</span>':'')+'</div></div><div class="month-lbl">'+lbl+'</div></div>';}).join('');return '<div class="chart-bars">'+bars+'</div>';})()}
     <div style="font-size:.7rem;color:var(--muted);margin-top:.4rem">🟢 Solar · ⚫ Grid · bar height = kWh charged</div>`:''}
-    <div style="font-size:.8rem;color:var(--muted);margin-top:.75rem">${ev.sessions} EVCC sessions · ${ev.totalCost.toFixed(2)}${curr} total cost · ${ev.totalEnergy.toFixed(1)} kWh</div>
+    <div style="font-size:.8rem;color:var(--muted);margin-top:.75rem">${ev.sessions} EVCC sessions · ${money(ev.totalCost,2)} total cost · ${ev.totalEnergy.toFixed(1)} kWh</div>
   </div>`;
 }
 async function loadDueSoon(){
@@ -1153,7 +1166,7 @@ async function loadDueSoon(){
   if(!reminders.length&&!expenses.length){el.innerHTML='';return}
   let html='<div style="margin:1rem 0;padding:1rem;border-radius:.75rem;background:linear-gradient(135deg,rgba(59,130,246,.08),rgba(16,185,129,.08));border:1px solid var(--border)"><div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.75rem"><span style="font-size:1.2rem">⏰</span><h2 style="margin:0;font-size:1.1rem">Due Soon</h2></div>';
   expenses.forEach(e=>{
-    html+=`<div class="card" style="cursor:default;margin-bottom:.5rem"><div style="display:flex;justify-content:space-between;align-items:center"><div>🔁 <strong>${e.notes||e.category}</strong><div style="font-size:.85rem;color:var(--muted)">${e.vehicleName} · Due: ${new Date(e.nextDue).toLocaleDateString()} · ${e.amount.toFixed(2)}${curr}</div></div><div style="display:flex;gap:.25rem"><button class="btn btn-sm" style="background:#10b981" title="Confirm payment" onclick="confirmRecurring(${e.id})">✅</button><button class="btn btn-sm" style="background:var(--border)" title="Edit amount & confirm" onclick="editConfirmRecurring(${e.id},${e.amount})">✏️</button><button class="btn btn-sm" style="background:#ef4444" title="End recurring" onclick="endRecurring(${e.id})">⏹️</button></div></div></div>`;
+    html+=`<div class="card" style="cursor:default;margin-bottom:.5rem"><div style="display:flex;justify-content:space-between;align-items:center"><div>🔁 <strong>${e.notes||e.category}</strong><div style="font-size:.85rem;color:var(--muted)">${e.vehicleName} · Due: ${new Date(e.nextDue).toLocaleDateString()} · ${money(e.amount,2)}</div></div><div style="display:flex;gap:.25rem"><button class="btn btn-sm" style="background:#10b981" title="Confirm payment" onclick="confirmRecurring(${e.id})">✅</button><button class="btn btn-sm" style="background:var(--border)" title="Edit amount & confirm" onclick="editConfirmRecurring(${e.id},${e.amount})">✏️</button><button class="btn btn-sm" style="background:#ef4444" title="End recurring" onclick="endRecurring(${e.id})">⏹️</button></div></div></div>`;
   });
   reminders.forEach(r=>{
     html+=`<div class="card" style="cursor:default;margin-bottom:.5rem"><div style="display:flex;justify-content:space-between;align-items:center"><div>🔔 <strong>${r.title}</strong><div style="font-size:.85rem;color:var(--muted)">${r.vehicleName} · Due: ${new Date(r.dueDate).toLocaleDateString()}</div></div><div><button class="btn btn-sm" style="background:#10b981" title="Mark as done" onclick="markReminderDoneDash(${r.id})">✅</button></div></div></div>`;

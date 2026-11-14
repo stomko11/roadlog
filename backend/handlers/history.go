@@ -51,10 +51,13 @@ func GetHistory(c *gin.Context) {
 		})
 	}
 
-	// Exclude recurring templates (the same rule the dashboard uses) - only real, dated expenses.
+	// Real payments only (Expense.IsPayment, the same rule the dashboard uses).
 	var expenses []models.Expense
-	db.DB.Where("recurring = ?", false).Order("date desc").Find(&expenses)
+	db.DB.Order("date desc").Find(&expenses)
 	for _, e := range expenses {
+		if !e.IsPayment() {
+			continue
+		}
 		items = append(items, HistoryItem{
 			Type: "expense", ID: e.ID, VehicleID: e.VehicleID,
 			VehicleName: vName[e.VehicleID], VehicleColor: vColor[e.VehicleID],

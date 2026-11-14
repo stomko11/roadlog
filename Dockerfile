@@ -1,11 +1,15 @@
 # --- Build ---
-FROM golang:1.25-alpine AS builder
-RUN apk add --no-cache gcc musl-dev
+# Pure Go (no cgo): the build runs natively and cross-compiles for every target platform.
+ARG BUILDPLATFORM
+FROM --platform=$BUILDPLATFORM golang:1.25-alpine AS builder
 WORKDIR /app
-COPY backend/ .
+COPY backend/go.mod backend/go.sum ./
 RUN go mod download
+COPY backend/ .
 ARG VERSION=dev
-RUN CGO_ENABLED=1 go build -ldflags "-X main.Version=${VERSION}" -o roadlog .
+ARG TARGETOS TARGETARCH TARGETVARIANT
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH GOARM=${TARGETVARIANT#v} \
+    go build -trimpath -ldflags "-s -w -X main.Version=${VERSION}" -o roadlog .
 
 # --- Runtime ---
 FROM alpine:3.20
