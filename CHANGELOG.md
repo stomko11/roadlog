@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.12.0 (unreleased)
+## v0.12.0 (2026-11-30)
 
 - Passkeys: sign in with Face ID, Touch ID, Windows Hello or a password manager. Add, rename and remove your passkeys under Settings → Passkeys; each shows when it was added and last used. Passwords keep working. Passkeys need HTTPS on your own domain (or http://localhost); the address is taken from the request, or from `ROADLOG_URL` when set
 - New look: softer cards and inputs, icons instead of emoji, light and dark themes refreshed
