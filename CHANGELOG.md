@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.11.1 (2026-11-30)
+
+- New fill-up: a price you typed yourself is no longer replaced by the remembered station price when you pick the station afterwards. The remembered price still fills in while the field holds the pre-filled value or is empty
+
 ## v0.11.0 (2026-11-14)
 
 - Fix: a recurring expense entered as already paid (e.g. a yearly tax paid in the past) now counts in the dashboard spending overview and in History. Before, only the vehicle page counted it. All three use the same rule now: only a future-only recurring template is left out (#1)

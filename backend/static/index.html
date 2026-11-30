@@ -633,7 +633,7 @@ async function render(pushState=true){
     <div class="form-group"><label>Date & Time</label><input type="datetime-local" id="f_date" required value="${localDT()}" onclick="this.showPicker()"></div>
     <div class="form-group"><label>Odometer (${distUnit})</label><input type="number" step="1" id="f_odo" required value="${p.odometer||''}" placeholder="Current reading">${p.odometer?'<div class="prefill-hint">Pre-filled: last was '+p.odometer+' '+distUnit+'</div>':''}</div>
     <div class="form-group"><label>Amount (${u.unit})</label><input type="text" inputmode="decimal" id="f_fuel" required placeholder="${u.amountLabel}" oninput="calcTotal()"></div>
-    <div class="form-group"><label>Price per ${u.unit} (${curr})</label><input type="text" inputmode="decimal" id="f_price" required value="${p.pricePerUnit||''}" placeholder="e.g. ${u.pricePlaceholder}" oninput="calcTotal()">${p.pricePerUnit?'<div class="prefill-hint">Pre-filled from last entry</div>':''}</div>
+    <div class="form-group"><label>Price per ${u.unit} (${curr})</label><input type="text" inputmode="decimal" id="f_price" required value="${p.pricePerUnit||''}" placeholder="e.g. ${u.pricePlaceholder}" oninput="this.dataset.manual='1';calcTotal()">${p.pricePerUnit?'<div class="prefill-hint">Pre-filled from last entry</div>':''}</div>
     <div class="form-group"><label>Total Cost (${curr})</label><input type="text" inputmode="decimal" id="f_total" placeholder="Auto-calculated" oninput="this.dataset.manual='1'"></div>
     <div class="form-group" style="position:relative"><label>Station</label><input id="f_station" value="${p.station||''}" placeholder="Type or select..." autocomplete="off" onfocus="this.select();showStations()" oninput="filterStations()" onblur="setTimeout(()=>{const d=document.getElementById('station-dropdown');if(d)d.style.display='none'},200)">${p.station?'<div class="prefill-hint">Pre-filled from last entry</div>':''}<div id="station-dropdown" class="dropdown-menu"></div></div>
     ${vehicle.fuelType!=='Electric'?'<div class="form-group" style="display:flex;gap:.75rem;align-items:center"><button type="button" class="toggle '+(p.fullTank!==false?'on':'')+'" id="f_full_btn" onclick="this.classList.toggle(\'on\')"></button><label style="margin:0">'+u.fullLabel+'</label></div>':''}
@@ -951,6 +951,8 @@ function pickStation(name){
 }
 // When "Remember price per station" is on and the chosen (saved) station has a recorded last price
 // for this vehicle, fill the price field from it. Only fires on an explicit pick from the dropdown.
+// A price the user already typed in this form wins: standing at the pump you often enter the price
+// first and pick the station after, and that must not swap your price for the old one.
 function applyStationPrice(name){
   if(!(state.settings&&state.settings.prefillPricePerStation))return;
   if(!state.prefill||!state.prefill.stationPrices)return;
@@ -958,6 +960,7 @@ function applyStationPrice(name){
   if(price==null)return;
   const el=document.getElementById('f_price');
   if(!el)return;
+  if(el.dataset.manual&&el.value.trim())return;
   el.value=price;
   const hint=el.parentElement.querySelector('.prefill-hint');
   if(hint)hint.textContent='Price from your last fill-up at '+name;
