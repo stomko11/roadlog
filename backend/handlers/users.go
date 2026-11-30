@@ -49,6 +49,7 @@ func ChangePassword(c *gin.Context) {
 }
 
 func DeleteUser(c *gin.Context) {
+	db.DB.Where("user_id = ?", c.Param("id")).Delete(&models.Passkey{})
 	db.DB.Delete(&models.User{}, c.Param("id"))
 	c.Status(http.StatusNoContent)
 }

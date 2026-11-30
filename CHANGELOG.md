@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.12.0 (unreleased)
+
+- Passkeys: sign in with Face ID, Touch ID, Windows Hello or a password manager. Add, rename and remove your passkeys under Settings → Passkeys; each shows when it was added and last used. Passwords keep working. Passkeys need HTTPS on your own domain (or http://localhost); the address is taken from the request, or from `ROADLOG_URL` when set
+- Docker build uses Go 1.26
+
 ## v0.11.1 (2026-11-30)
 
 - Security: self-registration is closed once any user exists (set `ALLOW_REGISTRATION=true` to reopen it). Vehicles are shared between users, so an open sign-up page on a public instance gave every newcomer all data. New users are added under Settings → Users

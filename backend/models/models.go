@@ -7,7 +7,20 @@ type User struct {
 	Name      string    `json:"name"`
 	Email     string    `json:"email" gorm:"uniqueIndex"`
 	Password  string    `json:"-"`
-	CreatedAt time.Time `json:"createdAt"`
+	// PasskeyHandle is the random WebAuthn user handle stored inside this user's passkeys.
+	PasskeyHandle string    `json:"-" gorm:"index"`
+	CreatedAt     time.Time `json:"createdAt"`
+}
+
+// Passkey is one WebAuthn credential of a user. Data holds the full webauthn.Credential as JSON.
+type Passkey struct {
+	ID           uint       `json:"id" gorm:"primaryKey"`
+	UserID       uint       `json:"-" gorm:"index"`
+	Name         string     `json:"name"`
+	CredentialID string     `json:"-" gorm:"uniqueIndex"`
+	Data         string     `json:"-"`
+	CreatedAt    time.Time  `json:"createdAt"`
+	LastUsedAt   *time.Time `json:"lastUsedAt"`
 }
 
 type Vehicle struct {

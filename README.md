@@ -34,6 +34,7 @@ It's a single self-hosted container (Go + embedded frontend + SQLite) — nothin
 - **History** — a single filterable log of all fill-ups and expenses across every vehicle: filter by type, car, station, period, price and volume
 - **Per-vehicle charts** — consumption and price trends, plus an EV solar/grid monthly charging chart, all with a month/day toggle
 - **Multi-user** — shared vehicles, user management
+- **Passkeys** — sign in with Face ID / Touch ID / Windows Hello / password manager; name, rename and remove them in Settings
 - **CSV import** — with smart column mapping and auto-guess
 - **CSV export & full backup/restore**, plus scheduled auto-backup to WebDAV/local
 - **Responsive UI** — mobile layout or a desktop sidebar, with a manual view toggle
@@ -157,12 +158,13 @@ Open http://localhost:3000
 |------|-------------|---------|
 | `JWT_SECRET` | Secret for signing auth tokens. When unset, a random one is generated on first start and stored in `DATA_DIR/jwt_secret` | generated |
 | `ALLOW_REGISTRATION` | `true` keeps the public sign-up page open. Otherwise only the very first account can self-register and further users are added under Settings → Users | `false` |
+| `ROADLOG_URL` | Public address used for passkeys, e.g. `https://roadlog.example.com`. Optional: without it the address is taken from the request (Host / X-Forwarded-Host, X-Forwarded-Proto) | — |
 | `PORT` | Server port | `3000` |
 | `DATA_DIR` | Directory for SQLite database | `/data` |
 
 ## Build from Source
 
-Requirements: Go 1.22+
+Requirements: Go 1.26+
 
 ```bash
 cd backend

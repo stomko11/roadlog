@@ -174,6 +174,10 @@ body.vm-desktop .stats{grid-template-columns:repeat(4,1fr)}
 .fab-menu{display:none;flex-direction:column;gap:.5rem;margin-bottom:.5rem}
 .fab-container.open .fab-menu{display:flex}
 .fab-item{padding:.5rem 1rem;border-radius:2rem;border:none;color:#fff;font-size:.85rem;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.2);white-space:nowrap}
+.or-sep{display:flex;align-items:center;gap:.6rem;margin:1rem 0;color:var(--muted);font-size:.8rem}
+.or-sep::before,.or-sep::after{content:'';flex:1;height:1px;background:var(--border)}
+.btn-ghost{background:var(--border);color:var(--text)}
+.btn-danger{background:#ef4444}
 </style>
 </head>
 <body>
@@ -445,9 +449,11 @@ async function render(pushState=true){
     <form class="card" onsubmit="doLogin(event)"><div id="err"></div>
     <div class="form-group"><label>Email</label><input type="email" id="a_email" required placeholder="you@example.com"></div>
     <div class="form-group"><label>Password</label><input type="password" id="a_pass" required placeholder="••••••"></div>
-    <button class="btn btn-primary btn-block" type="submit">Log In</button></form>
+    <button class="btn btn-primary btn-block" type="submit">Log In</button>
+    <div id="pk-login" style="display:none"><div class="or-sep"><span>or</span></div><button type="button" class="btn btn-block btn-ghost" onclick="passkeyLogin()">🔑 Sign in with a passkey</button></div></form>
     <p id="reg-link" style="text-align:center;margin-top:1rem"></p>`;
     // The sign-up link only shows while the server accepts registrations (fresh install or ALLOW_REGISTRATION).
+    if(window.PublicKeyCredential){const pk=document.getElementById('pk-login');if(pk)pk.style.display='';}
     fetch('/api/auth/config').then(r=>r.json()).then(c=>{const el=document.getElementById('reg-link');if(el&&c.registration)el.innerHTML='<button class="link" onclick="state.page=\'register\';render()">No account? Register</button>';}).catch(()=>{});
   } else if(state.page==='register'){
     app.innerHTML=`<h1 style="text-align:center;margin-top:2rem">🚗 Roadlog</h1><p style="text-align:center;color:var(--muted);margin-bottom:2rem">Create your account</p>
@@ -800,6 +806,12 @@ async function render(pushState=true){
     </div>
 
     <div class="card" style="cursor:default;margin-top:1rem">
+      <h2 style="margin-bottom:.5rem">Passkeys</h2>
+      <p style="font-size:.85rem;color:var(--muted);margin-bottom:.75rem">Sign in with Face ID, Touch ID, Windows Hello or a password manager instead of your password. Passkeys are yours only and work on this address (HTTPS).</p>
+      <div id="settings-passkeys"></div>
+    </div>
+
+    <div class="card" style="cursor:default;margin-top:1rem">
       <h2 style="margin-bottom:.5rem">Backup</h2>
       <p style="font-size:.85rem;color:var(--muted);margin-bottom:.75rem">Download a full backup, restore from a file, or schedule automatic backups</p>
       <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem">
@@ -822,7 +834,7 @@ async function render(pushState=true){
     </div>
 
     <p style="text-align:center;margin-top:1.5rem;font-size:.8rem;color:var(--muted)">Roadlog <span id="app-version">...</span></p>`;
-    loadSettingsNotifications();loadAuditLog();loadAutoBackup();
+    loadSettingsNotifications();loadAuditLog();loadAutoBackup();loadPasskeys();
     wireSettingsCollapse();
     fetch('/api/version').then(r=>r.json()).then(d=>{const el=document.getElementById('app-version');if(el)el.textContent=d.version}).catch(()=>{});
   }
@@ -895,6 +907,62 @@ async function doRegister(e){
     token=res.token;localStorage.setItem('roadlog_token',token);state.page='dashboard';render();
   }catch(err){showErr(err.message)}
 }
+
+// ---- Passkeys (WebAuthn) ----
+// The server sends options with binary fields as base64url; the browser API wants ArrayBuffers and
+// returns ArrayBuffers. Use the native JSON helpers when the browser has them, convert by hand otherwise.
+const b64uToBuf=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const b=atob(s),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a.buffer;};
+const bufToB64u=buf=>{const a=new Uint8Array(buf);let s='';for(let i=0;i<a.length;i++)s+=String.fromCharCode(a[i]);return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');};
+function pkCreateOpts(pk){
+  if(PublicKeyCredential.parseCreationOptionsFromJSON)return PublicKeyCredential.parseCreationOptionsFromJSON(pk);
+  const o={...pk,challenge:b64uToBuf(pk.challenge),user:{...pk.user,id:b64uToBuf(pk.user.id)}};
+  if(pk.excludeCredentials)o.excludeCredentials=pk.excludeCredentials.map(c=>({...c,id:b64uToBuf(c.id)}));
+  return o;
+}
+function pkGetOpts(pk){
+  if(PublicKeyCredential.parseRequestOptionsFromJSON)return PublicKeyCredential.parseRequestOptionsFromJSON(pk);
+  const o={...pk,challenge:b64uToBuf(pk.challenge)};
+  if(pk.allowCredentials)o.allowCredentials=pk.allowCredentials.map(c=>({...c,id:b64uToBuf(c.id)}));
+  return o;
+}
+function pkToJSON(cred){
+  if(cred.toJSON)try{return cred.toJSON();}catch(e){}
+  const r=cred.response,out={id:cred.id,rawId:bufToB64u(cred.rawId),type:cred.type,clientExtensionResults:cred.getClientExtensionResults?cred.getClientExtensionResults():{},authenticatorAttachment:cred.authenticatorAttachment||undefined,response:{clientDataJSON:bufToB64u(r.clientDataJSON)}};
+  if(r.attestationObject){out.response.attestationObject=bufToB64u(r.attestationObject);if(r.getTransports)out.response.transports=r.getTransports();}
+  if(r.authenticatorData){out.response.authenticatorData=bufToB64u(r.authenticatorData);out.response.signature=bufToB64u(r.signature);if(r.userHandle)out.response.userHandle=bufToB64u(r.userHandle);}
+  return out;
+}
+function pkErr(e){if(e&&e.name==='NotAllowedError')return 'Cancelled or timed out.';if(e&&e.name==='InvalidStateError')return 'This device already has a passkey for your account.';if(e&&e.name==='SecurityError')return 'Passkeys need HTTPS on your own domain (or http://localhost).';return (e&&e.message)||String(e);}
+async function passkeyLogin(){
+  try{
+    const b=await api('/passkeys/login/begin',{method:'POST'});
+    const cred=await navigator.credentials.get({publicKey:pkGetOpts(b.options.publicKey)});
+    const res=await api('/passkeys/login/finish?session='+encodeURIComponent(b.session),{method:'POST',body:JSON.stringify(pkToJSON(cred))});
+    token=res.token;localStorage.setItem('roadlog_token',token);state.page='dashboard';render();
+  }catch(e){showErr(pkErr(e))}
+}
+function pkDeviceGuess(){const u=navigator.userAgent;if(/iPhone/.test(u))return 'iPhone';if(/iPad/.test(u))return 'iPad';if(/Android/.test(u))return 'Android';if(/Mac/.test(u))return 'Mac';if(/Windows/.test(u))return 'Windows';if(/Linux/.test(u))return 'Linux';return 'Passkey';}
+async function addPasskey(){
+  if(!window.PublicKeyCredential){alert('This browser does not support passkeys.');return}
+  const name=prompt('Name for this passkey (e.g. iPhone, MacBook, Bitwarden):',pkDeviceGuess());if(name===null)return;
+  try{
+    const b=await api('/passkeys/register/begin',{method:'POST'});
+    const cred=await navigator.credentials.create({publicKey:pkCreateOpts(b.options.publicKey)});
+    await api('/passkeys/register/finish?session='+encodeURIComponent(b.session)+'&name='+encodeURIComponent(name.trim()||pkDeviceGuess()),{method:'POST',body:JSON.stringify(pkToJSON(cred))});
+    loadPasskeys();
+  }catch(e){alert('Passkey not added: '+pkErr(e))}
+}
+async function renamePasskey(id,cur){const name=prompt('Rename passkey:',cur);if(!name||!name.trim()||name===cur)return;try{await api('/passkeys/'+id,{method:'PUT',body:JSON.stringify({name:name.trim()})});loadPasskeys()}catch(e){alert(e.message)}}
+async function deletePasskey(id,name){if(!confirm('Remove passkey "'+name+'"? You will no longer be able to sign in with it.'))return;try{await api('/passkeys/'+id,{method:'DELETE'});loadPasskeys()}catch(e){alert(e.message)}}
+async function loadPasskeys(){
+  const el=document.getElementById('settings-passkeys');if(!el)return;
+  let list;try{list=await api('/passkeys')||[]}catch(e){return}
+  const row=p=>'<div class="setting-row"><span>🔑 <strong>'+esc(p.name)+'</strong><br><span style="font-size:.75rem;color:var(--muted)">added '+formatDate(p.createdAt)+' · '+(p.lastUsedAt?'last used '+formatDate(p.lastUsedAt):'never used')+'</span></span><div style="display:flex;gap:.25rem"><button class="btn btn-sm btn-ghost" title="Rename" data-n="'+esc(p.name)+'" onclick="renamePasskey('+p.id+',this.dataset.n)">✏️</button><button class="btn btn-sm btn-danger" title="Remove" data-n="'+esc(p.name)+'" onclick="deletePasskey('+p.id+',this.dataset.n)">✕</button></div></div>';
+  el.innerHTML=(list.length?list.map(row).join(''):'<p style="color:var(--muted);font-size:.85rem">No passkeys yet.</p>')
+    +(window.PublicKeyCredential?'<div style="margin-top:.75rem"><button class="btn btn-sm btn-primary" onclick="addPasskey()">+ Add passkey</button></div>':'<p style="color:var(--muted);font-size:.8rem;margin-top:.5rem">This browser does not support passkeys.</p>');
+}
+// HTML-escape user-entered text before putting it into markup.
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 
 function logout(){token=null;localStorage.removeItem('roadlog_token');state.page='login';render()}
 function openVehicle(id){state.vehicleId=id;state.page='detail';render()}

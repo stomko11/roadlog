@@ -37,6 +37,8 @@ func main() {
 		api.POST("/register", handlers.RateLimitMiddleware(), handlers.Register)
 		api.POST("/login", handlers.RateLimitMiddleware(), handlers.Login)
 		api.GET("/auth/config", handlers.AuthConfig)
+		api.POST("/passkeys/login/begin", handlers.PasskeyLoginBegin)
+		api.POST("/passkeys/login/finish", handlers.RateLimitMiddleware(), handlers.PasskeyLoginFinish)
 		api.GET("/version", func(c *gin.Context) {
 			c.JSON(http.StatusOK, gin.H{"version": Version})
 		})
@@ -51,6 +53,11 @@ func main() {
 		auth.GET("/users", handlers.ListUsers)
 		auth.POST("/users", handlers.CreateUser)
 		auth.PUT("/users/password", handlers.ChangePassword)
+		auth.GET("/passkeys", handlers.ListPasskeys)
+		auth.POST("/passkeys/register/begin", handlers.PasskeyRegisterBegin)
+		auth.POST("/passkeys/register/finish", handlers.PasskeyRegisterFinish)
+		auth.PUT("/passkeys/:id", handlers.RenamePasskey)
+		auth.DELETE("/passkeys/:id", handlers.DeletePasskey)
 		auth.DELETE("/users/:id", handlers.DeleteUser)
 
 		auth.GET("/backup", handlers.Backup)
