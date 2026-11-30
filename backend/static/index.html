@@ -217,7 +217,7 @@ body.vm-desktop .stats{grid-template-columns:repeat(5,1fr)}
 body.vm-desktop .stats .wide{grid-column:auto}
 /* chart values: horizontal, one per month column */
 .bar-group{position:relative}
-.gbar-val{writing-mode:horizontal-tb;transform:translateX(-50%);font-size:.6rem}
+.gbar-val.h{writing-mode:horizontal-tb;transform:translateX(-50%);font-size:.6rem}
 .col-val{position:absolute;left:50%;transform:translateX(-50%);font-size:.62rem;font-weight:600;color:var(--muted);white-space:nowrap;pointer-events:none}
 .gbar{border-radius:6px 6px 2px 2px}
 /* top bar (mobile) / sidebar (desktop) */
@@ -419,8 +419,8 @@ function resetDashFilters(){
   render();
 }
 // Persist dashboard filter/view choices across refreshes.
-function saveDashPrefs(){try{localStorage.setItem('roadlog_dash',JSON.stringify({period:state.period,customFrom:state.customFrom,customTo:state.customTo,dashMetric:state.dashMetric,dashCostType:state.dashCostType,hiddenVehicles:state.hiddenVehicles,dashDaily:state.dashDaily,dashShowValues:state.dashShowValues}));}catch(e){}}
-function loadDashPrefs(){try{const d=JSON.parse(localStorage.getItem('roadlog_dash')||'{}');['period','customFrom','customTo','dashMetric','dashCostType','hiddenVehicles','dashDaily','dashShowValues'].forEach(k=>{if(d[k]!==undefined)state[k]=d[k];});}catch(e){}}
+function saveDashPrefs(){try{localStorage.setItem('roadlog_dash',JSON.stringify({period:state.period,customFrom:state.customFrom,customTo:state.customTo,dashMetric:state.dashMetric,dashCostType:state.dashCostType,hiddenVehicles:state.hiddenVehicles,dashDaily:state.dashDaily,dashShowValues:state.dashShowValues,dashValMode:state.dashValMode}));}catch(e){}}
+function loadDashPrefs(){try{const d=JSON.parse(localStorage.getItem('roadlog_dash')||'{}');['period','customFrom','customTo','dashMetric','dashCostType','hiddenVehicles','dashDaily','dashShowValues','dashValMode'].forEach(k=>{if(d[k]!==undefined)state[k]=d[k];});}catch(e){}}
 function clearHistoryFilters(){
   state.hfHiddenTypes=[];state.hfHiddenCars=[];state.hfHiddenStations=[];state.hfPeriod='all';state.hfCustomFrom='';state.hfCustomTo='';state.hfPrice={op:'any'};state.hfTotal={op:'any'};state.hfVol={op:'any'};state.histMenu=null;
   render();
@@ -563,7 +563,7 @@ function bucketChart(points,valKey,agg,color,fmtVal,from,to,daily){
     const v=vals[i],h=(v/max*72).toFixed(1);
     const lbl=daily?(k.slice(8)+'/'+k.slice(5,7)):(k.slice(5)+'/'+k.slice(2,4));
     const vl=v>0?fmtVal(v):'';
-    return '<div class="month-col"><div class="bar-group"><div class="gbar bar-tip'+(v>0?'':' zero')+'" style="height:'+h+'%;background:'+color+';min-height:'+(v>0?'3px':'2px')+'" data-tip="'+formatBucket(k,daily)+': '+(v>0?fmtVal(v):'—')+'">'+(vl?'<span class="gbar-val">'+vl+'</span>':'')+'</div></div><div class="month-lbl">'+lbl+'</div></div>';
+    return '<div class="month-col"><div class="bar-group"><div class="gbar bar-tip'+(v>0?'':' zero')+'" style="height:'+h+'%;background:'+color+';min-height:'+(v>0?'3px':'2px')+'" data-tip="'+formatBucket(k,daily)+': '+(v>0?fmtVal(v):'—')+'">'+(vl?'<span class="gbar-val h">'+vl+'</span>':'')+'</div></div><div class="month-lbl">'+lbl+'</div></div>';
   }).join('');
   return '<div class="chart-bars">'+bars+'</div>';
 }
@@ -654,6 +654,9 @@ async function openAtt(id,mime){
     else window.open(u,'_blank');
   }catch(e){alert('Could not open the file')}
 }
+// Dashboard bar labels: 'bar' = value of each car (default, as before), 'total' = one sum per month,
+// 'off' = none. Older saved prefs only had dashShowValues=false for "none".
+function dashValMode(){return state.dashValMode||(state.dashShowValues===false?'off':'bar');}
 function openAddSheet(){const s=document.getElementById('add-sheet');if(s)s.classList.add('open');}
 function closeAddSheet(){const s=document.getElementById('add-sheet');if(s)s.classList.remove('open');}
 
@@ -727,7 +730,8 @@ async function render(pushState=true){
             <button class="cog-opt ${state.dashMetric==='distance'?'on':''}" onclick="event.stopPropagation();state.dashMetric='distance';render()">Distance</button>
             ${(state.dashMetric||'cost')==='cost'?`<div class="cog-sep"></div><div class="cog-label">Cost breakdown</div><button class="cog-opt ${(state.dashCostType||'all')==='all'?'on':''}" onclick="event.stopPropagation();state.dashCostType='all';render()">All costs</button><button class="cog-opt ${state.dashCostType==='fuel'?'on':''}" onclick="event.stopPropagation();state.dashCostType='fuel';render()">Fuel only</button><button class="cog-opt ${state.dashCostType==='expense'?'on':''}" onclick="event.stopPropagation();state.dashCostType='expense';render()">Expenses only</button>`:''}
             <div class="cog-sep"></div><div class="cog-label">Display</div>
-            <button class="cog-opt" onclick="event.stopPropagation();state.dashShowValues=(state.dashShowValues===false);render()">${state.dashShowValues!==false?'☑':'☐'} Show monthly values</button>
+            <div class="cog-label">Values on bars</div>
+            ${[['bar','Each car'],['total','Monthly total'],['off','None']].map(o=>`<button class="cog-opt ${dashValMode()===o[0]?'on':''}" onclick="event.stopPropagation();state.dashValMode='${o[0]}';render()">${o[1]}</button>`).join('')}
             ${canDay?`<button class="cog-opt" onclick="event.stopPropagation();state.dashDaily=!state.dashDaily;render()">${state.dashDaily?'☑':'☐'} Show days</button>`:''}
             ${graphFilterActive?`<div class="cog-sep"></div><button class="cog-opt" onclick="state.openMenu=null;resetDashFilters()">↺ Reset</button>`:''}
           </div>
@@ -750,6 +754,7 @@ async function render(pushState=true){
       const metric=state.dashMetric||'cost';
       const costType=state.dashCostType||'all';
       const visible=pv.filter(v=>!hidden.includes(v.vehicleId));
+      const valMode=dashValMode();
       const valOf=vm=>{if(!vm)return 0;if(metric==='distance')return vm.distance||0;if(costType==='fuel')return vm.fuelSpent||0;if(costType==='expense')return vm.expenseSpent||0;return vm.totalSpent||0;};
       let max=1;months.forEach(m=>visible.forEach(v=>{const vm=(v.monthly||[]).find(x=>x.month===m.month);const val=valOf(vm);if(val>max)max=val;}));
       const legend=pv.map((v,i)=>{const c=v.color||colors[i%colors.length];const off=hidden.includes(v.vehicleId);const tot=(v.monthly||[]).reduce((s,m)=>s+valOf(m),0);const totTxt=metric==='cost'?money(tot,0):tot.toFixed(0)+' '+distUnit;return '<div class="veh-chip '+(off?'off':'')+'" onclick="toggleDashVehicle('+v.vehicleId+')"><span class="dot" style="background:'+c+'"></span><strong>'+v.vehicleName+'</strong> <span style="color:var(--muted)">'+totTxt+'</span></div>';}).join('');
@@ -767,10 +772,10 @@ async function render(pushState=true){
           const tiny=val>0&&Math.round(val)<1;
           const valTxt=metric==='cost'?(tiny?'<'+money(1,0):money(val,0)):(tiny?'<1':String(Math.round(val)));
           colSum+=val;colTop=Math.max(colTop,+h);
-          g+='<div class="gbar bar-tip'+(val>0?'':' zero')+'" style="height:'+h+'%;background:'+c+';min-height:'+(val>0?'3px':'2px')+'" data-tip="'+esc(tip)+'"></div>';
+          g+='<div class="gbar bar-tip'+(val>0?'':' zero')+'" style="height:'+h+'%;background:'+c+';min-height:'+(val>0?'3px':'2px')+'" data-tip="'+esc(tip)+'">'+(valMode==='bar'?'<span class="gbar-val">'+valTxt+'</span>':'')+'</div>';
         });
-        // one horizontal label per month (sum of the visible cars) instead of a rotated one per bar
-        if(state.dashShowValues!==false&&colSum>0){const t=colSum>0&&Math.round(colSum)<1;g+='<span class="col-val" style="bottom:calc('+colTop+'% + 4px)">'+(metric==='cost'?(t?'<'+money(1,0):money(colSum,0)):(t?'<1':String(Math.round(colSum))))+'</span>';}
+        // "Monthly total": one horizontal label per month (sum of the visible cars)
+        if(valMode==='total'&&colSum>0){const t=colSum>0&&Math.round(colSum)<1;g+='<span class="col-val" style="bottom:calc('+colTop+'% + 4px)">'+(metric==='cost'?(t?'<'+money(1,0):money(colSum,0)):(t?'<1':String(Math.round(colSum))))+'</span>';}
         const lbl=daily?(m.month.slice(8)+'/'+m.month.slice(5,7)):(m.month.slice(5)+'/'+m.month.slice(2,4));
         return '<div class="month-col"><div class="bar-group">'+(g||'<div style="width:1px"></div>')+'</div><div class="month-lbl">'+lbl+'</div></div>';
       }).join('');
@@ -1491,7 +1496,7 @@ async function loadEVDashboard(){
       </div>
     </div>
     ${monthly.length?`<div style="font-size:.85rem;color:var(--muted);margin-bottom:.35rem">Monthly Charging</div>
-    ${(()=>{const keys=monthRange(monthly[0].month,monthly[monthly.length-1].month);const byKey={};monthly.forEach(m=>byKey[m.month]=m);const mx=Math.max.apply(null,monthly.map(m=>m.energy).concat(0.0001));const bars=keys.map(k=>{const m=byKey[k];const energy=m?m.energy:0;const sp=m?m.solarPct:0;const h=(energy/mx*72).toFixed(1);const lbl=k.slice(5)+'/'+k.slice(2,4);const vl=energy>0?(Math.round(energy)<1?'<1':String(Math.round(energy))):'';const tip=formatBucket(k,false)+': '+energy.toFixed(1)+' kWh · '+sp.toFixed(0)+'% solar';return '<div class="month-col"><div class="bar-group"><div class="gbar bar-tip'+(energy>0?'':' zero')+'" style="height:'+h+'%;min-height:'+(energy>0?'3px':'2px')+';background:#6b7280;display:flex;flex-direction:column-reverse;overflow:hidden" data-tip="'+tip+'"><div style="height:'+sp.toFixed(0)+'%;width:100%;background:#10b981"></div>'+(vl?'<span class="gbar-val">'+vl+'</span>':'')+'</div></div><div class="month-lbl">'+lbl+'</div></div>';}).join('');return '<div class="chart-bars">'+bars+'</div>';})()}
+    ${(()=>{const keys=monthRange(monthly[0].month,monthly[monthly.length-1].month);const byKey={};monthly.forEach(m=>byKey[m.month]=m);const mx=Math.max.apply(null,monthly.map(m=>m.energy).concat(0.0001));const bars=keys.map(k=>{const m=byKey[k];const energy=m?m.energy:0;const sp=m?m.solarPct:0;const h=(energy/mx*72).toFixed(1);const lbl=k.slice(5)+'/'+k.slice(2,4);const vl=energy>0?(Math.round(energy)<1?'<1':String(Math.round(energy))):'';const tip=formatBucket(k,false)+': '+energy.toFixed(1)+' kWh · '+sp.toFixed(0)+'% solar';return '<div class="month-col"><div class="bar-group"><div class="gbar bar-tip'+(energy>0?'':' zero')+'" style="height:'+h+'%;min-height:'+(energy>0?'3px':'2px')+';background:#6b7280;display:flex;flex-direction:column-reverse;overflow:hidden" data-tip="'+tip+'"><div style="height:'+sp.toFixed(0)+'%;width:100%;background:#10b981"></div>'+(vl?'<span class="gbar-val h">'+vl+'</span>':'')+'</div></div><div class="month-lbl">'+lbl+'</div></div>';}).join('');return '<div class="chart-bars">'+bars+'</div>';})()}
     <div style="font-size:.7rem;color:var(--muted);margin-top:.4rem">🟢 Solar · ⚫ Grid · bar height = kWh charged</div>`:''}
     <div style="font-size:.8rem;color:var(--muted);margin-top:.75rem">${ev.sessions} EVCC sessions · ${money(ev.totalCost,2)} total cost · ${ev.totalEnergy.toFixed(1)} kWh</div>
   </div>`;

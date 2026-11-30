@@ -9,7 +9,7 @@
 - Year-by-year table per vehicle: total, fuel, other expenses, distance, cost per km and the change against the previous year
 - Fill-up form: units inside the fields, live hints for the price against your last fill-up and the range this amount gives at your average consumption
 - Receipts: attach photos or PDFs to fill-ups and expenses (photos are shrunk to ~1600 px before upload); a paperclip marks entries that have one. Files are stored in `DATA_DIR/attachments` and are not part of the JSON backup
-- Charts: one horizontal value per month instead of rotated per-bar labels; tapping a bar on a phone shows its tooltip
+- Dashboard chart: choose the values on the bars under ⚙ → Values on bars: each car (default, as before), monthly total, or none. Vehicle charts show their single value horizontally; tapping a bar on a phone shows its tooltip
 - Installable as an app (PWA) with home-screen shortcuts for a new fill-up or expense
 - Docker build uses Go 1.26
 
