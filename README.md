@@ -15,11 +15,18 @@ It's a single self-hosted container (Go + embedded frontend + SQLite) — nothin
 ## Screenshots
 
 <table align="center"><tr>
-  <td align="center"><img src="screenshots/01-dashboard.png" width="200" alt="Dashboard"><br>Dashboard</td>
-  <td align="center"><img src="screenshots/02-vehicle-detail.png" width="200" alt="Vehicle detail"><br>Vehicle detail</td>
-  <td align="center"><img src="screenshots/03-history.png" width="200" alt="History"><br>History</td>
-  <td align="center"><img src="screenshots/04-settings.png" width="200" alt="Settings"><br>Settings</td>
+  <td align="center"><img src="screenshots/m-02-dashboard.png" width="180" alt="Dashboard"><br>Dashboard</td>
+  <td align="center"><img src="screenshots/m-03-dashboard-cards.png" width="180" alt="Dashboard cards"><br>Dashboard cards</td>
+  <td align="center"><img src="screenshots/m-04-dashboard-edit.png" width="180" alt="Editing the dashboard"><br>Edit the dashboard</td>
+  <td align="center"><img src="screenshots/m-05-vehicle.png" width="180" alt="Vehicle detail"><br>Vehicle detail</td>
+</tr><tr>
+  <td align="center"><img src="screenshots/m-06-fillup.png" width="180" alt="New fill-up"><br>New fill-up</td>
+  <td align="center"><img src="screenshots/m-07-settings.png" width="180" alt="Settings"><br>Settings</td>
+  <td align="center"><img src="screenshots/m-01-login.png" width="180" alt="Login with passkey"><br>Login with passkey</td>
+  <td></td>
 </tr></table>
+
+<p align="center"><img src="screenshots/d-01-dashboard-dark.png" width="49%" alt="Desktop dashboard, dark"> <img src="screenshots/d-02-dashboard-light.png" width="49%" alt="Desktop dashboard, light"></p>
 
 ## Features
 
@@ -27,19 +34,25 @@ It's a single self-hosted container (Go + embedded frontend + SQLite) — nothin
 - **Plugin Hybrid** — choose fuel or electric per fill-up
 - **EVCC integration** — auto-import home charging sessions with solar %, actual cost from dynamic tariffs, and savings vs grid
 - **Vehicle lifecycle** — mark vehicles as inactive (won't appear in new entries) or hide from stats
-- **Smart fill-up form** — pre-fills last odometer, price, and station (configurable), plus **per-station price memory** (remembers the last price you paid at each saved station)
+- **Smart fill-up form** — pre-fills last odometer, price, and station (configurable), plus **per-station price memory** (remembers the last price you paid at each saved station; a price you typed yourself is kept). Live hints show the price against your last fill-up and the range the amount gives at your average consumption
 - **Saved stations** — per fuel type, with autocomplete suggestions
 - **Other expenses** — insurance, service, repair, tires, parking, tolls, etc.
-- **Dashboard** — grouped per-vehicle bars (side-by-side comparison), Cost/Distance view, per-month or per-day buckets, cost-type breakdown (fuel/expense), clickable per-vehicle legend, and period filters
+- **Customizable dashboard** — a grid of cards you arrange yourself: tap the pencil to add, remove and reorder cards, give each a width (¼ to full) and height, rename or hide its title, and set its options. Saved per user. Cards:
+  - **Car overview** — one car, with the values you pick (spent, consumption, cost per km, odometer, distance, fill-ups, average price, last fill-up)
+  - **Summary** — total, fuel, expenses, distance and fill-ups, with the change against the same period last year
+  - **Spending chart** — grouped per-vehicle bars, Cost/Distance view, per-month or per-day buckets, fuel/expense breakdown, values per car or per month
+  - **Where the money goes** — spending by category, for all cars or one
+  - **Averages** — per month, per day, distance per month and a year forecast
+  - **Recent entries**, **Coming up** (payments and reminders further ahead), **Due soon**, **Station prices** (cheapest marked) and **EV charging** (kWh, solar share, cost, savings)
 - **History** — a single filterable log of all fill-ups and expenses across every vehicle: filter by type, car, station, period, price and volume
-- **Per-vehicle charts** — consumption and price trends, plus an EV solar/grid monthly charging chart, all with a month/day toggle
-- **Multi-user** — shared vehicles, user management
+- **Vehicle page** — stat tiles (spent, fill-ups, consumption, distance, cost per km), consumption and price trends, an EV solar/grid monthly charging chart (month/day toggle), and a **year-by-year table** with cost per km and the change against the previous year
+- **Multi-user** — shared vehicles, user management; self-registration is closed once the first account exists
 - **Receipts** — attach photos or PDFs to fill-ups and expenses
 - **Installable app (PWA)** — add to the home screen, with shortcuts for a new fill-up or expense
 - **Passkeys** — sign in with Face ID / Touch ID / Windows Hello / password manager; name, rename and remove them in Settings
 - **CSV import** — with smart column mapping and auto-guess
 - **CSV export & full backup/restore**, plus scheduled auto-backup to WebDAV/local
-- **Responsive UI** — mobile layout or a desktop sidebar, with a manual view toggle
+- **Responsive UI** — on phones a bottom tab bar with a + button for a quick fill-up or expense; on computers a sidebar. Manual view toggle
 - **Theme** — light, dark, or auto (follows the OS)
 - **Configurable units & formats** — currency (EUR, USD, GBP, CZK, PLN…), volume (L, gal), distance (km, mi), and date format (DD/MM/YYYY, MM/DD/YYYY, YYYY-MM-DD…)
 - **Single container** — Go backend + embedded frontend, SQLite database
@@ -147,7 +160,7 @@ Open http://localhost:3000
 
 **Default credentials:** `admin@roadlog.local` / `roadlog`
 
-> ⚠️ Change the default password after first login.
+> ⚠️ Change the default password after first login, then add a passkey under **Settings → Passkeys** if you like. Passkeys need HTTPS on your own domain (e.g. behind a reverse proxy or Cloudflare) or `http://localhost`.
 
 ### Alternative registries
 
