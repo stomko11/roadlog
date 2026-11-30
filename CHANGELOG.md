@@ -6,6 +6,7 @@
 - New look: softer cards and inputs, icons instead of emoji, light and dark themes refreshed
 - Mobile: bottom tab bar (Home, Vehicles, History, Settings) with a central + that opens Fill-up / Expense; desktop sidebar gets the same two buttons
 - Vehicle page: Fill-up and Expense as the two main buttons, everything else (edit, EVCC sync, CSV import/export) under ⋯; compact stat tiles with icons, plus cost per km
+- Fuller dashboard: change against the same period last year next to total, fuel and expenses; a card per car (period cost, consumption, cost per km, odometer, last fill-up); where the money goes by category; averages per month / day / distance with a year forecast; the 5 latest entries; payments and reminders coming up after the next 30 days; collapsible station prices for the last 90 days (cheapest marked) and EVCC charging (kWh, solar share, cost, savings)
 - Year-by-year table per vehicle: total, fuel, other expenses, distance, cost per km and the change against the previous year
 - Fill-up form: units inside the fields, live hints for the price against your last fill-up and the range this amount gives at your average consumption
 - Receipts: attach photos or PDFs to fill-ups and expenses (photos are shrunk to ~1600 px before upload); a paperclip marks entries that have one. Files are stored in `DATA_DIR/attachments` and are not part of the JSON backup

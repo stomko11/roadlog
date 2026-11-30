@@ -286,6 +286,52 @@ body.vm-desktop .sheet{border-radius:20px}
 .auth-wrap{max-width:400px;margin:3rem auto 0}
 .auth-logo{display:flex;flex-direction:column;align-items:center;gap:.6rem;margin-bottom:1.5rem}
 .auth-logo img{width:64px;height:64px;border-radius:16px;box-shadow:var(--shadow)}
+/* dashboard extras */
+.dash-cars{display:grid;grid-template-columns:1fr;gap:.75rem;margin-bottom:1rem}
+body.vm-desktop .dash-cars{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.car-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:1rem 1.1rem;cursor:pointer;border-top:3px solid var(--cc,#3b82f6)}
+.car-card:hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--border));border-top-color:var(--cc,#3b82f6)}
+.car-card .top{display:flex;justify-content:space-between;align-items:baseline;gap:.5rem;margin-bottom:.6rem}
+.car-card .top strong{font-size:1rem}
+.car-card .top .amt{font-size:1.15rem;font-weight:700}
+.car-card .kv{display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem;margin-bottom:.6rem}
+.car-card .kv div{background:var(--surface-2);border-radius:10px;padding:.4rem .5rem}
+.car-card .kv b{display:block;font-size:.9rem}
+.car-card .kv span{font-size:.66rem;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.car-card .last{font-size:.78rem;color:var(--muted);display:flex;align-items:center;gap:.35rem}
+.dash-two{display:grid;grid-template-columns:1fr;gap:0 1rem}
+body.vm-desktop .dash-two{grid-template-columns:1fr 1fr}
+.dash-two>div,.dash-cars>div{min-width:0}
+.cat-row{display:grid;grid-template-columns:7.5rem 1fr auto;align-items:center;gap:.6rem;margin-bottom:.55rem;font-size:.82rem}
+.cat-row .bar{height:10px;border-radius:6px;background:var(--surface-2);overflow:hidden}
+.cat-row .bar i{display:block;height:100%;border-radius:6px}
+.cat-row .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cat-row .v{text-align:right;white-space:nowrap}
+.cat-row .v small{color:var(--muted);margin-left:.3rem}
+.big-kpis{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.big-kpis div{background:var(--surface-2);border-radius:12px;padding:.7rem .8rem}
+.big-kpis b{display:block;font-size:1.2rem}
+.big-kpis span{font-size:.72rem;color:var(--muted)}
+.mini-row{display:flex;align-items:center;gap:.65rem;padding:.5rem 0;border-top:1px solid var(--border);cursor:pointer}
+.mini-row:first-of-type{border-top:none}
+.mini-row .list-ic{width:32px;height:32px;border-radius:9px}
+.mini-row .t{flex:1;min-width:0}
+.mini-row .t div{font-size:.75rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mini-row .r{font-weight:600;white-space:nowrap;text-align:right}
+.mini-row .r small{display:block;font-weight:400;color:var(--muted);font-size:.72rem}
+.dl{font-size:.68rem;font-weight:600;margin-left:.35rem;vertical-align:middle}
+.dl.up{color:#ef4444}.dl.down{color:#10b981}
+details.dsec{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:0 1.15rem;margin-bottom:1rem}
+details.dsec>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;padding:1rem 0;font-weight:700}
+details.dsec>summary::-webkit-details-marker{display:none}
+details.dsec>summary::after{content:'▸';color:var(--muted);transition:transform .2s}
+details.dsec[open]>summary::after{transform:rotate(90deg)}
+details.dsec[open]{padding-bottom:1rem}
+.stbl{width:100%;border-collapse:collapse;font-size:.82rem}
+.stbl td,.stbl th{padding:.4rem .3rem;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap}
+.stbl th{color:var(--muted);font-weight:500}
+.stbl td:first-child,.stbl th:first-child{text-align:left;white-space:normal}
+.stbl tr:last-child td{border-bottom:none}
 .or-sep{display:flex;align-items:center;gap:.6rem;margin:1rem 0;color:var(--muted);font-size:.8rem}
 .or-sep::before,.or-sep::after{content:'';flex:1;height:1px;background:var(--border)}
 .btn-danger{background:#ef4444}
@@ -394,6 +440,7 @@ let state={page:token?'dashboard':'login',vehicles:[],vehicleId:null,fillups:[],
 async function api(p,o={}){
   const headers={'Content-Type':'application/json'};
   if(token)headers['Authorization']='Bearer '+token;
+  if(o.method&&o.method!=='GET')state._dx=null; // dashboard extras cache
   const r=await fetch('/api'+p,{headers,...o});
   if(r.status===401&&token){token=null;localStorage.removeItem('roadlog_token');state.page='login';render();return null}
   if(r.status===204)return null;
@@ -657,6 +704,92 @@ async function openAtt(id,mime){
 // Dashboard bar labels: 'bar' = value of each car (default, as before), 'total' = one sum per month,
 // 'off' = none. Older saved prefs only had dashShowValues=false for "none".
 function dashValMode(){return state.dashValMode||(state.dashShowValues===false?'off':'bar');}
+// ---- Dashboard extras: car cards, comparison, categories, averages, recent, upcoming, stations, EV ----
+const DASH_COLORS=['#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6','#ec4899','#06b6d4','#84cc16','#f97316','#64748b'];
+const dayKey=d=>{const x=new Date(d);return isNaN(x)?'':x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');};
+const inR=(d,r)=>{if(!r)return true;const k=dayKey(d);return k>=r.from&&k<=r.to;};
+const shiftYear=(k,n)=>{const y=+k.slice(0,4)+n;let s=y+k.slice(4);if(s.slice(5)==='02-29')s=y+'-02-28';return s;};
+const nf=(v,dec=0)=>(+v||0).toLocaleString(currLocale[currCode],{minimumFractionDigits:dec,maximumFractionDigits:dec});
+function deltaHtml(cur,prev){if(!(prev>0))return '';const ch=(cur-prev)/prev*100;if(!isFinite(ch))return '';return '<span class="dl '+(ch>0?'up':'down')+'" title="vs same period last year: '+money(prev,0)+'">'+(ch>0?'▲':'▼')+Math.abs(ch).toFixed(0)+'%</span>';}
+function dsec(id,title,body){let open=false;try{open=(JSON.parse(localStorage.getItem('roadlog_dash_open')||'{}'))[id]}catch(e){}
+  return '<details class="dsec" '+(open?'open':'')+' ontoggle="dsecToggle(\''+id+'\',this.open)"><summary><span style="display:flex;align-items:center;gap:.5rem">'+title+'</span></summary>'+body+'</details>';}
+function dsecToggle(id,o){try{const s=JSON.parse(localStorage.getItem('roadlog_dash_open')||'{}');s[id]=o;localStorage.setItem('roadlog_dash_open',JSON.stringify(s))}catch(e){}}
+function card(title,body,extra){return '<div class="chart-card"><div class="chart-head"><h3>'+title+'</h3>'+(extra||'')+'</div>'+body+'</div>';}
+async function dashData(){
+  const c=state._dx;if(c&&Date.now()-c.t<60000)return c.data;
+  const vehicles=await api('/vehicles')||[];
+  const per=await Promise.all(vehicles.map(async v=>{
+    const isEV=v.fuelType==='Electric'||v.fuelType==='Plugin Hybrid';
+    const [fillups,expenses,reminders,ev]=await Promise.all([api(`/vehicles/${v.id}/fillups`).catch(()=>[]),api(`/vehicles/${v.id}/expenses`).catch(()=>[]),api(`/vehicles/${v.id}/reminders`).catch(()=>[]),isEV?api(`/vehicles/${v.id}/ev-stats`).catch(()=>null):null]);
+    return {v,fillups:fillups||[],expenses:expenses||[],reminders:reminders||[],ev};}));
+  const history=await api('/history')||[];
+  const data={vehicles,per,history};state._dx={t:Date.now(),data};return data;
+}
+async function loadDashExtras(range){
+  if(!document.getElementById('dash-cars'))return;
+  let D;try{D=await dashData()}catch(e){return}
+  if(state.page!=='dashboard')return;
+  const statsV=new Set(D.vehicles.filter(v=>v.showInStats!==false).map(v=>v.id));
+  const vById={};D.vehicles.forEach(v=>vById[v.id]=v);
+  const H=D.history.filter(it=>statsV.has(it.vehicleId));
+  const cur=H.filter(it=>inR(it.date,range));
+  const sum=(a,t)=>a.filter(it=>!t||it.type===t).reduce((s,it)=>s+(it.amount||0),0);
+  const set=(id,html)=>{const el=document.getElementById(id);if(el)el.innerHTML=html;};
+  // 1) comparison with the same period a year earlier
+  if(range){const pr={from:shiftYear(range.from,-1),to:shiftYear(range.to,-1)};const prev=H.filter(it=>inR(it.date,pr));
+    if(prev.length){set('dcmp-total',deltaHtml(sum(cur),sum(prev)));set('dcmp-fuel',deltaHtml(sum(cur,'fillup'),sum(prev,'fillup')));set('dcmp-exp',deltaHtml(sum(cur,'expense'),sum(prev,'expense')));set('dcmp-note','▲▼ against the same period last year ('+money(sum(prev),0)+')');}}
+  // 2) one card per active car
+  const cars=D.per.filter(p=>p.v.active!==false);
+  // consumption and distance from the same per-vehicle stats as the vehicle page, so numbers match
+  const qp=range?`?from=${range.from}&to=${range.to}`:'';
+  const vst=await Promise.all(cars.map(p=>api(`/vehicles/${p.v.id}/stats${qp}`).catch(()=>null)));
+  if(state.page!=='dashboard')return;
+  set('dash-cars',cars.map((p,i)=>{const S=vst[i]||{};
+    const v=p.v,u=fuelUnit(v.fuelType),col=v.color||DASH_COLORS[i%DASH_COLORS.length];
+    const fl=p.fillups.filter(f=>inR(f.date,range));
+    const cost=fl.reduce((s,f)=>s+(f.totalCost||0),0)+p.expenses.filter(e=>isPayment(e)&&inR(e.date,range)).reduce((s,e)=>s+(e.amount||0),0);
+    const odo=p.fillups.filter(f=>f.odometer>0).map(f=>f.odometer);
+    const dist=S.totalDistance||0,cons=S.avgConsumption||0;
+    const last=p.fillups[0];
+    return '<div class="car-card" style="--cc:'+esc(col)+'" onclick="openVehicle('+v.id+')"><div class="top"><strong>'+esc(v.name)+'</strong><span class="amt">'+money(cost,0)+'</span></div>'
+      +'<div class="kv"><div><b>'+(cons?nf(cons,1):'—')+'</b><span>'+u.consumption+'</span></div><div><b>'+(dist?money(cost/dist,2):'—')+'</b><span>per '+distUnit+'</span></div><div><b>'+(odo.length?nf(Math.max(...odo)):'—')+'</b><span>'+distUnit+' total</span></div></div>'
+      +(last?'<div class="last">'+icon('fuel')+' '+formatDate(last.date)+' · '+money(last.pricePerUnit,3)+'/'+u.unit+(last.station?' · '+esc(baseStation(last.station)):'')+'</div>':'<div class="last">No fill-ups yet</div>')+'</div>';
+  }).join(''));
+  // 3) where the money goes
+  const cats={};cur.forEach(it=>{const v=vById[it.vehicleId]||{};const k=it.type==='fillup'?((v.fuelType==='Electric'||/^evcc#/.test(it.notes||''))?'Charging':'Fuel'):(it.category||'Other');cats[k]=(cats[k]||0)+(it.amount||0);});
+  const tot=Object.values(cats).reduce((a,b)=>a+b,0);
+  const ck=Object.keys(cats).filter(k=>cats[k]>0).sort((a,b)=>cats[b]-cats[a]);
+  set('dash-cats',card('Where the money goes',ck.length?ck.map((k,i)=>{const pc=tot?cats[k]/tot*100:0;return '<div class="cat-row"><span class="nm">'+esc(k)+'</span><span class="bar"><i style="width:'+pc.toFixed(1)+'%;background:'+(k==='Fuel'?'#3b82f6':k==='Charging'?'#06b6d4':DASH_COLORS[(i+1)%DASH_COLORS.length])+'"></i></span><span class="v">'+money(cats[k],0)+'<small>'+pc.toFixed(0)+'%</small></span></div>';}).join(''):'<p class="empty">Nothing spent in this period.</p>'));
+  // 4) averages and the year forecast
+  const today=dayKey(new Date());
+  let from=range?range.from:(H.length?dayKey(H.reduce((m,it)=>new Date(it.date)<new Date(m)?it.date:m,H[0].date)):today);
+  let to=range?(range.to>today?today:range.to):today;
+  const days=Math.max(1,Math.round((new Date(to)-new Date(from))/86400000)+1),total=sum(cur);
+  const perMonth=total/days*30.44,dist=D.per.filter(p=>statsV.has(p.v.id)).reduce((s,p)=>{const so=p.fillups.filter(f=>f.odometer>0).slice().sort((a,b)=>a.odometer-b.odometer);let x=0;for(let k=1;k<so.length;k++){if(!inR(so[k].date,range))continue;const dd=so[k].odometer-so[k-1].odometer;if(dd>0&&dd<5000)x+=dd;}return s+x;},0);
+  const isYear=state.period==='year';
+  const y=new Date().getFullYear(),doy=Math.round((new Date(today)-new Date(y+'-01-01'))/86400000)+1,diy=((y%4===0&&y%100!==0)||y%400===0)?366:365;
+  set('dash-avg',card('Averages',`<div class="big-kpis"><div><b>${money(perMonth,0)}</b><span>per month</span></div><div><b>${money(total/days,2)}</b><span>per day</span></div><div><b>${dist?nf(dist/days*30.44):'—'}</b><span>${distUnit} per month</span></div><div><b>${isYear?money(total/doy*diy,0):money(perMonth*12,0)}</b><span>${isYear?'forecast for '+y:'per year at this pace'}</span></div></div><p style="font-size:.72rem;color:var(--muted);margin-top:.6rem">Based on ${nf(days)} days${isYear?'; yearly payments like insurance make the forecast jump when they are paid':''}.</p>`));
+  // 5) latest entries
+  const recent=H.slice().sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,5);
+  set('dash-recent',card('Recent',recent.length?recent.map(it=>{const f=it.type==='fillup';const v=vById[it.vehicleId]||{};const u=fuelUnit(v.fuelType);
+    return '<div class="mini-row" onclick="'+(f?'histEditFillup('+it.id+','+it.vehicleId+')':'editExpense('+it.id+','+it.vehicleId+')')+'"><span class="list-ic'+(f?'':' g')+'">'+icon(f?((v.fuelType==='Electric'||/^evcc#/.test(it.notes||''))?'zap':'fuel'):'receipt')+'</span><div class="t"><strong style="font-size:.85rem">'+esc(f?(baseStation(it.station)||'Fill-up'):(it.category||'Expense'))+'</strong><div>'+esc(it.vehicleName||'')+' · '+formatDate(it.date)+(f?' · '+nf(it.fuelAmount,1)+' '+u.unit:'')+'</div></div><div class="r">'+money(it.amount,2)+(f?'<small>'+money(it.pricePerUnit,3)+'/'+u.unit+'</small>':'')+'</div></div>';}).join('')+'<div style="text-align:right;margin-top:.4rem"><button class="linkbtn" onclick="state.page=\'history\';render()">All history →</button></div>':'<p class="empty">No entries yet.</p>'));
+  // 6) coming up: reminders and recurring payments further ahead than "Due soon" (30 days)
+  const now=new Date(),soon=new Date(now.getTime()+30*86400000),up=[];
+  D.per.forEach(p=>{p.reminders.filter(r=>!r.done&&r.dueDate&&new Date(r.dueDate)>soon).forEach(r=>up.push({t:r.title,v:p.v.name,d:r.dueDate,ic:'calendar',vid:p.v.id}));
+    p.expenses.filter(e=>e.recurring&&e.recurringActive!==false&&e.nextDue&&new Date(e.nextDue)>soon).forEach(e=>up.push({t:e.notes||e.category,v:p.v.name,d:e.nextDue,amt:e.amount,ic:'repeat',vid:p.v.id}));});
+  up.sort((a,b)=>new Date(a.d)-new Date(b.d));
+  const inDays=d=>{const n=Math.round((new Date(d)-now)/86400000);return n>60?'in '+Math.round(n/30.44)+' months':'in '+n+' days';};
+  set('dash-upcoming',card('Coming up',up.length?up.slice(0,5).map(x=>'<div class="mini-row" onclick="openVehicle('+x.vid+')"><span class="list-ic">'+icon(x.ic)+'</span><div class="t"><strong style="font-size:.85rem">'+esc(x.t)+'</strong><div>'+esc(x.v)+' · '+formatDate(x.d)+'</div></div><div class="r">'+(x.amt?money(x.amt,0):'')+'<small>'+inDays(x.d)+'</small></div></div>').join(''):'<p class="empty">Nothing scheduled beyond the next 30 days.</p>'));
+  // 7) station prices, last 90 days (weighted by amount), cheapest per unit
+  const since=new Date(now.getTime()-90*86400000),st={};
+  D.per.forEach(p=>{const u=fuelUnit(p.v.fuelType).unit;p.fillups.filter(f=>new Date(f.date)>=since&&f.pricePerUnit>0&&f.fuelAmount>0&&!/^evcc#/.test(f.notes||'')).forEach(f=>{const nm=baseStation(f.station)||'—',k=nm+'\u0001'+u;const o=st[k]||(st[k]={nm,u,amt:0,cost:0,n:0,last:f.date});o.amt+=f.fuelAmount;o.cost+=f.pricePerUnit*f.fuelAmount;o.n++;if(new Date(f.date)>new Date(o.last))o.last=f.date;});});
+  const rows=Object.values(st).map(o=>({...o,avg:o.cost/o.amt})).sort((a,b)=>a.u===b.u?a.avg-b.avg:a.u.localeCompare(b.u));
+  const cheapest={};rows.forEach(r=>{if(!(r.u in cheapest))cheapest[r.u]=r.avg;});
+  set('dash-stations',rows.length?dsec('stations',icon('fuel')+' Station prices · last 90 days','<div style="overflow-x:auto"><table class="stbl"><thead><tr><th>Station</th><th>Avg price</th><th>Fill-ups</th><th>Last</th></tr></thead><tbody>'+rows.slice(0,10).map(r=>'<tr><td>'+esc(r.nm)+(r.avg===cheapest[r.u]&&rows.filter(x=>x.u===r.u).length>1?' <span class="chip down" style="padding:.05rem .45rem">cheapest</span>':'')+'</td><td>'+money(r.avg,3)+'/'+r.u+'</td><td>'+r.n+'</td><td>'+formatDate(r.last)+'</td></tr>').join('')+'</tbody></table></div>'):'');
+  // 8) EV charging for the period (EVCC sessions)
+  const evRows=D.per.filter(p=>p.ev&&p.ev.sessions).map(p=>{const ms=(p.ev.monthly||[]).filter(m=>!range||(m.month>=range.from.slice(0,7)&&m.month<=range.to.slice(0,7)));const e=ms.reduce((s,m)=>s+(m.energy||0),0);const solar=ms.reduce((s,m)=>s+(m.energy||0)*(m.solarPct||0)/100,0);return {v:p.v,e,solar:e?solar/e*100:0,cost:ms.reduce((s,m)=>s+(m.cost||0),0),saved:ms.reduce((s,m)=>s+(m.saved||0),0)};}).filter(r=>r.e>0);
+  set('dash-ev',evRows.length?dsec('ev',icon('zap')+' Charging (EVCC)','<div style="overflow-x:auto"><table class="stbl"><thead><tr><th>Vehicle</th><th>kWh</th><th>Solar</th><th>Cost</th><th>Saved</th></tr></thead><tbody>'+evRows.map(r=>'<tr><td>'+esc(r.v.name)+'</td><td>'+nf(r.e,0)+'</td><td>'+nf(r.solar,0)+' %</td><td>'+money(r.cost,0)+'</td><td style="color:#10b981">'+money(r.saved,0)+'</td></tr>').join('')+'</tbody></table></div>'):'');
+}
 function openAddSheet(){const s=document.getElementById('add-sheet');if(s)s.classList.add('open');}
 function closeAddSheet(){const s=document.getElementById('add-sheet');if(s)s.classList.remove('open');}
 
@@ -712,10 +845,10 @@ async function render(pushState=true){
     ${state.period==='custom'?`<div style="display:flex;gap:.5rem;margin-bottom:1rem"><input type="date" value="${state.customFrom}" onchange="state.customFrom=this.value;render()" style="flex:1;padding:.4rem;border:1px solid var(--border);border-radius:.4rem;background:var(--bg);color:var(--text)"><input type="date" value="${state.customTo}" onchange="state.customTo=this.value;render()" style="flex:1;padding:.4rem;border:1px solid var(--border);border-radius:.4rem;background:var(--bg);color:var(--text)"></div>`:''}
     <div id="due-soon-section"></div>
     <div class="summary">
-      <div class="hero"><div class="big">${money(d.totalSpent,0)}</div><div class="sub">this period · all-time ${money(allTime.totalSpent,0)}</div></div>
+      <div class="hero"><div class="big">${money(d.totalSpent,0)}<span id="dcmp-total"></span></div><div class="sub">this period · all-time ${money(allTime.totalSpent,0)}</div><div class="sub" id="dcmp-note"></div></div>
       <div class="mini">
-        <div class="m"><div class="mv fuel">${money(d.fuelSpent,0)}</div><div class="ml">Fuel</div></div>
-        <div class="m"><div class="mv exp">${money(d.expenseSpent,0)}</div><div class="ml">Expenses</div></div>
+        <div class="m"><div class="mv fuel">${money(d.fuelSpent,0)}<span id="dcmp-fuel"></span></div><div class="ml">Fuel</div></div>
+        <div class="m"><div class="mv exp">${money(d.expenseSpent,0)}<span id="dcmp-exp"></span></div><div class="ml">Expenses</div></div>
         <div class="m"><div class="mv">${d.totalDistance?d.totalDistance.toFixed(0):'—'}</div><div class="ml">${distUnit} driven</div></div>
         <div class="m"><div class="mv">${d.totalFillups}</div><div class="ml">Fill-ups</div></div>
       </div>
@@ -784,8 +917,13 @@ async function render(pushState=true){
       return '<div class="veh-legend">'+legend+'</div><div class="chart-bars">'+barsHtml+'</div><div class="chart-foot">'+foot+'</div>';
     })():'<p class="empty">No data for this period.</p>'}
     </div>
+    <div id="dash-cars" class="dash-cars"></div>
+    <div class="dash-two"><div id="dash-cats"></div><div id="dash-avg"></div></div>
+    <div class="dash-two"><div id="dash-recent"></div><div id="dash-upcoming"></div></div>
+    <div id="dash-stations"></div>
+    <div id="dash-ev"></div>
 `;
-    loadDueSoon();
+    loadDueSoon();loadDashExtras(range);
     // open the chart scrolled to the most recent month (newest is on the right)
     requestAnimationFrame(()=>{const cb=document.querySelector('.chart-bars');if(cb)cb.scrollLeft=cb.scrollWidth;});
 
