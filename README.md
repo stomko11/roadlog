@@ -155,7 +155,8 @@ Open http://localhost:3000
 
 | Name | Description | Default |
 |------|-------------|---------|
-| `JWT_SECRET` | Secret for signing auth tokens | `roadlog-change-me-in-production` |
+| `JWT_SECRET` | Secret for signing auth tokens. When unset, a random one is generated on first start and stored in `DATA_DIR/jwt_secret` | generated |
+| `ALLOW_REGISTRATION` | `true` keeps the public sign-up page open. Otherwise only the very first account can self-register and further users are added under Settings → Users | `false` |
 | `PORT` | Server port | `3000` |
 | `DATA_DIR` | Directory for SQLite database | `/data` |
 

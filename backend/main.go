@@ -24,6 +24,7 @@ func main() {
 		os.Setenv("DATA_DIR", ".")
 	}
 	db.Init()
+	handlers.InitAuth()
 	handlers.RunEVCCScheduler()
 	handlers.RunReminderScheduler()
 	handlers.RunBackupScheduler()
@@ -35,6 +36,7 @@ func main() {
 	{
 		api.POST("/register", handlers.RateLimitMiddleware(), handlers.Register)
 		api.POST("/login", handlers.RateLimitMiddleware(), handlers.Login)
+		api.GET("/auth/config", handlers.AuthConfig)
 		api.GET("/version", func(c *gin.Context) {
 			c.JSON(http.StatusOK, gin.H{"version": Version})
 		})
@@ -129,5 +131,9 @@ func main() {
 		c.Data(http.StatusOK, "text/html; charset=utf-8", data)
 	})
 
-	r.Run(":3000")
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "3000"
+	}
+	r.Run(":" + port)
 }
