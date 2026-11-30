@@ -334,12 +334,21 @@ details.dsec[open]{padding-bottom:1rem}
 .stbl td:first-child,.stbl th:first-child{text-align:left;white-space:normal}
 .stbl tr:last-child td{border-bottom:none}
 /* configurable dashboard */
-.wgrid{display:grid;grid-template-columns:1fr;gap:0 1rem}
-body.vm-desktop .wgrid{grid-template-columns:repeat(6,1fr)}
-.widget{min-width:0}
-body.vm-desktop .widget.sz-full{grid-column:span 6}body.vm-desktop .widget.sz-half{grid-column:span 3}body.vm-desktop .widget.sz-third{grid-column:span 2}
-.wgrid.editing .widget{outline:2px dashed color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:4px;border-radius:var(--radius);margin-bottom:1.4rem}
-.wgrid.editing .widget>div:not(.wtools){pointer-events:none;opacity:.85}
+.wgrid{display:grid;grid-template-columns:1fr;gap:1rem;grid-auto-flow:row dense;margin-bottom:1rem}
+body.vm-desktop .wgrid{grid-template-columns:repeat(12,1fr)}
+.widget{min-width:0;display:flex;flex-direction:column}
+.widget .wbody{flex:1;display:flex;flex-direction:column;min-height:0}
+.widget .wbody>*{flex:1;display:flex;flex-direction:column;min-height:0}
+.widget .wbody .chart-card,.widget .wbody .summary,.widget .wbody .car-card{margin-bottom:0;flex:1;min-height:0}
+.widget .wbody .summary{justify-content:center}
+.widget.h-s .wbody{height:170px}.widget.h-m .wbody{height:280px}.widget.h-l .wbody{height:420px}
+.widget:not(.h-auto) .wbody .chart-card,.widget:not(.h-auto) .wbody .car-card{overflow:auto}
+#due-soon-section:empty{display:none}
+.widget:has(#due-soon-section:empty):not(.wgrid.editing .widget){display:none}
+body.vm-desktop .widget.w3{grid-column:span 3}body.vm-desktop .widget.w4{grid-column:span 4}body.vm-desktop .widget.w6{grid-column:span 6}body.vm-desktop .widget.w8{grid-column:span 8}body.vm-desktop .widget.w9{grid-column:span 9}body.vm-desktop .widget.w12{grid-column:span 12}
+.wgrid.editing .widget:not(.wadd-row){outline:2px dashed color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:4px;border-radius:var(--radius)}
+.wgrid.editing{gap:1.6rem 1rem}
+.wgrid.editing .widget .wbody{pointer-events:none;opacity:.85}
 .wtools{display:flex;align-items:center;gap:.3rem;margin-bottom:.4rem}
 .wtools .wname{flex:1;font-size:.78rem;font-weight:600;color:var(--accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wtools .icon-btn{width:32px;height:32px;font-size:.9rem}
@@ -729,41 +738,50 @@ const DASH_COLORS=['#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6','#ec4899','
 const CAR_FIELDS=[['cost','Spent in period'],['consumption','Consumption'],['perKm','Cost per distance'],['odometer','Odometer'],['distance','Distance in period'],['fillups','Fill-ups in period'],['fuelCost','Fuel cost'],['expenses','Other expenses'],['avgPrice','Average price per unit'],['lastFill','Last fill-up']];
 const CAR_DEFAULT=['cost','consumption','perKm','odometer','lastFill'];
 const AVG_FIELDS=[['perMonth','Per month'],['perDay','Per day'],['distMonth','Distance per month'],['forecast','Year forecast']];
-const SIZE_OPTS=[['full','Full width'],['half','Half'],['third','Third']];
+const SIZE_OPTS=[['3','¼ width'],['4','⅓ width'],['6','½ width'],['8','⅔ width'],['9','¾ width'],['12','Full width']];
+const HEIGHT_OPTS=[['auto','Fit content'],['s','Small'],['m','Medium'],['l','Large']];
+// older layouts stored full/half/third
+const normSize=s=>({full:'12',half:'6',third:'4'}[s]||s||'12');
 const DASH_TYPES={
-  dueSoon:{name:'Due soon',desc:'Overdue payments and reminders and those due in the next 30 days',single:true,size:'full',cfg:[]},
-  summary:{name:'Summary',desc:'Total, fuel, expenses, distance and fill-ups for the period',single:true,size:'full',cfg:[{k:'compare',t:'bool',l:'Compare with the same period last year',d:true}]},
-  chart:{name:'Spending chart',desc:'Monthly bars per car (options under its own ⚙)',single:true,size:'full',cfg:[]},
-  cars:{name:'All cars',desc:'One card for every active car, new cars appear automatically',size:'full',cfg:[{k:'fields',t:'multi',l:'Show',opts:CAR_FIELDS,d:CAR_DEFAULT}]},
-  car:{name:'Car detail',desc:'One car you pick, with the values you choose',size:'third',cfg:[{k:'vehicleId',t:'vehicle',l:'Car'},{k:'fields',t:'multi',l:'Show',opts:CAR_FIELDS,d:CAR_DEFAULT}]},
-  categories:{name:'Where the money goes',desc:'Spending by category in the period',size:'half',cfg:[{k:'vehicleId',t:'vehicleAll',l:'Car',d:'all'}]},
-  averages:{name:'Averages',desc:'Per month, per day, distance per month, year forecast',size:'half',cfg:[{k:'fields',t:'multi',l:'Show',opts:AVG_FIELDS,d:AVG_FIELDS.map(f=>f[0])}]},
-  recent:{name:'Recent entries',desc:'Latest fill-ups and expenses',size:'half',cfg:[{k:'count',t:'select',l:'How many',opts:[[3,'3'],[5,'5'],[10,'10']],d:5},{k:'kind',t:'select',l:'Type',opts:[['all','Everything'],['fillup','Fill-ups'],['expense','Expenses']],d:'all'},{k:'vehicleId',t:'vehicleAll',l:'Car',d:'all'}]},
-  upcoming:{name:'Coming up',desc:'Payments and reminders after the next 30 days',size:'half',cfg:[{k:'count',t:'select',l:'How many',opts:[[3,'3'],[5,'5'],[10,'10']],d:5},{k:'vehicleId',t:'vehicleAll',l:'Car',d:'all'}]},
-  stations:{name:'Station prices',desc:'Average price per station, cheapest marked',size:'full',cfg:[{k:'days',t:'select',l:'Period',opts:[[30,'Last 30 days'],[90,'Last 90 days'],[180,'Last 6 months'],[365,'Last year']],d:90},{k:'collapsed',t:'bool',l:'Start collapsed',d:true}]},
-  ev:{name:'EV charging',desc:'EVCC sessions: kWh, solar share, cost, savings',size:'full',cfg:[{k:'collapsed',t:'bool',l:'Start collapsed',d:true}]}
+  dueSoon:{name:'Due soon',desc:'Overdue payments and reminders and those due in the next 30 days',single:true,size:'12',cfg:[]},
+  summary:{name:'Summary',desc:'Total, fuel, expenses, distance and fill-ups for the period',single:true,size:'12',cfg:[{k:'compare',t:'bool',l:'Compare with the same period last year',d:true}]},
+  chart:{name:'Spending chart',desc:'Monthly bars per car (options under its own ⚙)',single:true,size:'12',cfg:[]},
+  car:{name:'Car overview',desc:'One car you pick, with the values you choose',size:'4',cfg:[{k:'vehicleId',t:'vehicle',l:'Car'},{k:'fields',t:'multi',l:'Show',opts:CAR_FIELDS,d:CAR_DEFAULT}]},
+  categories:{name:'Where the money goes',desc:'Spending by category in the period',size:'6',cfg:[{k:'vehicleId',t:'vehicleAll',l:'Car',d:'all'}]},
+  averages:{name:'Averages',desc:'Per month, per day, distance per month, year forecast',size:'6',cfg:[{k:'fields',t:'multi',l:'Show',opts:AVG_FIELDS,d:AVG_FIELDS.map(f=>f[0])}]},
+  recent:{name:'Recent entries',desc:'Latest fill-ups and expenses',size:'6',cfg:[{k:'count',t:'select',l:'How many',opts:[[3,'3'],[5,'5'],[10,'10']],d:5},{k:'kind',t:'select',l:'Type',opts:[['all','Everything'],['fillup','Fill-ups'],['expense','Expenses']],d:'all'},{k:'vehicleId',t:'vehicleAll',l:'Car',d:'all'}]},
+  upcoming:{name:'Coming up',desc:'Payments and reminders after the next 30 days',size:'6',cfg:[{k:'count',t:'select',l:'How many',opts:[[3,'3'],[5,'5'],[10,'10']],d:5},{k:'vehicleId',t:'vehicleAll',l:'Car',d:'all'}]},
+  stations:{name:'Station prices',desc:'Average price per station, cheapest marked',size:'6',cfg:[{k:'days',t:'select',l:'Period',opts:[[30,'Last 30 days'],[90,'Last 90 days'],[180,'Last 6 months'],[365,'Last year']],d:90}]},
+  ev:{name:'EV charging',desc:'EVCC sessions: kWh, solar share, cost, savings',size:'6',cfg:[]}
 };
 let _wid=0;const newWid=()=>'w'+Date.now().toString(36)+(_wid++);
-function defaultDashLayout(){return {v:1,widgets:['dueSoon','summary','chart','cars','categories','averages','recent','upcoming','stations','ev'].map(t=>({id:t,type:t,size:DASH_TYPES[t].size,cfg:{}}))};}
+function carWidgets(){const vs=(state.vehicles||[]).filter(v=>v.active!==false);const sz=vs.length===1?'12':vs.length===2?'6':'4';return vs.map(v=>({id:'car'+v.id,type:'car',size:sz,cfg:{vehicleId:v.id}}));}
+function defaultDashLayout(){const w=t=>({id:t,type:t,size:DASH_TYPES[t].size,cfg:{}});return {v:2,widgets:[w('dueSoon'),w('summary'),w('chart'),...carWidgets(),w('categories'),w('averages'),w('recent'),w('upcoming'),w('stations'),w('ev')]};}
 function wcfg(w,k){const def=(DASH_TYPES[w.type].cfg||[]).find(c=>c.k===k);return (w.cfg&&w.cfg[k]!==undefined)?w.cfg[k]:(def?def.d:undefined);}
 async function ensureDashLayout(){
   if(state.dashLayout)return;
   let L=null;try{const r=await api('/dashboard/layout');if(r&&r.layout)L=JSON.parse(r.layout);}catch(e){}
   if(!L||!Array.isArray(L.widgets))L=defaultDashLayout();
-  L.widgets=L.widgets.filter(w=>DASH_TYPES[w.type]);
+  // an "All cars" section from the first version becomes one Car overview card per car
+  L.widgets=L.widgets.flatMap(w=>w.type==='cars'?carWidgets().map(c=>({...c,cfg:{...c.cfg,fields:(w.cfg||{}).fields}})):[w]).filter(w=>DASH_TYPES[w.type]);
+  L.widgets.forEach(w=>{w.size=normSize(w.size);});
   state.dashLayout=L;
 }
 async function saveDashLayout(){try{await api('/dashboard/layout',{method:'PUT',body:JSON.stringify({layout:JSON.stringify(state.dashLayout)})})}catch(e){alert('Could not save the dashboard: '+e.message)}}
 function toggleDashEdit(){state.dashEdit=!state.dashEdit;if(!state.dashEdit)saveDashLayout();render();}
-function dashMove(id,dir){const W=state.dashLayout.widgets,i=W.findIndex(w=>w.id===id),j=i+dir;if(i<0||j<0||j>=W.length)return;[W[i],W[j]]=[W[j],W[i]];render();}
-function dashRemove(id){state.dashLayout.widgets=state.dashLayout.widgets.filter(w=>w.id!==id);render();}
+// Moving and removing only touch the DOM (no full re-render), so repeated clicks are instant and
+// cannot race with the cards still loading.
+function dashMove(id,dir){const W=state.dashLayout.widgets,i=W.findIndex(w=>w.id===id),j=i+dir;if(i<0||j<0||j>=W.length)return;[W[i],W[j]]=[W[j],W[i]];
+  const el=document.querySelector('.widget[data-wid="'+id+'"]'),other=document.querySelector('.widget[data-wid="'+W[i].id+'"]');
+  if(el&&other){if(dir<0)other.parentNode.insertBefore(el,other);else other.parentNode.insertBefore(other,el);el.scrollIntoView({block:'nearest',behavior:'smooth'});}else render();}
+function dashRemove(id){state.dashLayout.widgets=state.dashLayout.widgets.filter(w=>w.id!==id);const el=document.querySelector('.widget[data-wid="'+id+'"]');if(el)el.remove();else render();}
 function dashReset(){if(!confirm('Reset the dashboard to the default cards?'))return;state.dashLayout=defaultDashLayout();saveDashLayout();render();}
 function dashGrid(sync){
   const W=state.dashLayout.widgets,ed=state.dashEdit;
-  const tools=w=>ed?'<div class="wtools"><span class="wname">'+esc(DASH_TYPES[w.type].name)+(w.type==='car'?' · '+esc(((state.vehicles||[]).find(v=>v.id===wcfg(w,'vehicleId'))||{}).name||'?'):'')+'</span><button class="icon-btn" title="Move up" onclick="dashMove(\''+w.id+'\',-1)">↑</button><button class="icon-btn" title="Move down" onclick="dashMove(\''+w.id+'\',1)">↓</button><button class="icon-btn" title="Settings" onclick="dashConfig(\''+w.id+'\')">'+icon('settings')+'</button><button class="icon-btn" style="color:#ef4444" title="Remove" onclick="dashRemove(\''+w.id+'\')">✕</button></div>':'';
+  const tools=w=>ed?'<div class="wtools"><span class="wname">'+esc(DASH_TYPES[w.type].name)+(w.type==='car'?' · '+esc(((state.vehicles||[]).find(v=>v.id===wcfg(w,'vehicleId'))||{}).name||'?'):'')+' · '+(SIZE_OPTS.find(o=>o[0]===normSize(w.size))||['',''])[1]+'</span><button class="icon-btn" title="Move up" onclick="dashMove(\''+w.id+'\',-1)">↑</button><button class="icon-btn" title="Move down" onclick="dashMove(\''+w.id+'\',1)">↓</button><button class="icon-btn" title="Settings" onclick="dashConfig(\''+w.id+'\')">'+icon('settings')+'</button><button class="icon-btn" style="color:#ef4444" title="Remove" onclick="dashRemove(\''+w.id+'\')">✕</button></div>':'';
   const body=w=>w.type==='summary'?sync.summary:w.type==='chart'?sync.chart:w.type==='dueSoon'?'<div id="due-soon-section">'+(ed?'<p class="empty" style="padding:1rem">Shown when something is due</p>':'')+'</div>':'<div id="wb-'+w.id+'"></div>';
-  return '<div class="wgrid'+(ed?' editing':'')+'">'+W.map(w=>'<div class="widget sz-'+(w.size||DASH_TYPES[w.type].size)+'" data-wid="'+w.id+'">'+tools(w)+body(w)+'</div>').join('')
-    +(ed?'<div class="widget sz-full"><div class="wadd"><button class="btn btn-primary" onclick="dashAddSheet()">'+icon('plus')+' Add card</button><button class="btn btn-ghost" onclick="dashReset()">Reset to default</button><button class="btn btn-ok" onclick="toggleDashEdit()">✓ Done</button></div></div>':'')
+  return '<div class="wgrid'+(ed?' editing':'')+'">'+W.map(w=>'<div class="widget w'+normSize(w.size||DASH_TYPES[w.type].size)+' h-'+(w.height||'auto')+'" data-wid="'+w.id+'">'+tools(w)+'<div class="wbody">'+body(w)+'</div></div>').join('')
+    +(ed?'<div class="widget w12 wadd-row"><div class="wadd"><button class="btn btn-primary" onclick="dashAddSheet()">'+icon('plus')+' Add card</button><button class="btn btn-ghost" onclick="dashReset()">Reset to default</button><button class="btn btn-ok" onclick="toggleDashEdit()">✓ Done</button></div></div>':'')
     +(!W.length&&!ed?'<p class="empty">No cards. Tap the pencil to add some.</p>':'')+'</div>';
 }
 // add + configure sheets
@@ -774,7 +792,7 @@ function dashAddSheet(){
   sheet('<h3>Add a card</h3>'+Object.keys(DASH_TYPES).filter(t=>!(DASH_TYPES[t].single&&have.has(t))).map(t=>'<button class="sheet-opt" onclick="dashAdd(\''+t+'\')"><span class="sic" style="background:var(--accent)">'+icon({cars:'car',car:'car',categories:'wallet',averages:'gauge',recent:'history',upcoming:'calendar',stations:'fuel',ev:'zap',summary:'dashboard',chart:'dashboard',dueSoon:'calendar'}[t])+'</span><span>'+DASH_TYPES[t].name+'<small>'+DASH_TYPES[t].desc+'</small></span></button>').join(''));
 }
 function dashAdd(t){const w={id:newWid(),type:t,size:DASH_TYPES[t].size,cfg:{}};state.dashLayout.widgets.push(w);closeSheet();
-  if((DASH_TYPES[t].cfg||[]).length){render().then(()=>dashConfig(w.id,true));}else render();}
+  render().then(()=>dashConfig(w.id,true));}
 function dashConfig(id,isNew){
   const w=state.dashLayout.widgets.find(x=>x.id===id);if(!w)return;const T=DASH_TYPES[w.type];
   const veh=(state.vehicles||[]).filter(v=>v.active!==false);
@@ -786,7 +804,7 @@ function dashConfig(id,isNew){
     if(c.t==='select')return '<div class="form-group"><label>'+c.l+'</label>'+sel(c.k,c.opts,cur)+'</div>';
     if(c.t==='multi')return '<div class="form-group"><label>'+c.l+'</label><div class="chk-list">'+c.opts.map(o=>'<label class="chk"><input type="checkbox" data-cf="'+c.k+'" value="'+o[0]+'" '+((cur||[]).includes(o[0])?'checked':'')+'> '+esc(o[1])+'</label>').join('')+'</div></div>';
     return '';}).join('');
-  sheet('<h3>'+esc(T.name)+'</h3>'+fields+'<div class="form-group"><label>Width on a computer</label>'+sel('size',SIZE_OPTS,w.size||T.size)+'</div><div style="display:flex;gap:.5rem;margin-top:.5rem"><button class="btn btn-primary" style="flex:1" onclick="dashConfigSave(\''+id+'\')">Save</button><button class="btn btn-ghost" onclick="closeSheet()">Cancel</button></div>');
+  sheet('<h3>'+(isNew?'New card · ':'')+esc(T.name)+'</h3>'+fields+'<div class="form-group"><label>Width (on a computer; phones always use the full width)</label>'+sel('size',SIZE_OPTS,normSize(w.size||T.size))+'</div><div class="form-group"><label>Height</label>'+sel('height',HEIGHT_OPTS,w.height||'auto')+'</div><div style="display:flex;gap:.5rem;margin-top:.5rem"><button class="btn btn-primary" style="flex:1" onclick="dashConfigSave(\''+id+'\')">'+(isNew?'Add card':'Save')+'</button><button class="btn btn-ghost" onclick="'+(isNew?'dashRemove(\''+id+'\');':'')+'closeSheet()">Cancel</button></div>');
 }
 function dashConfigSave(id){
   const w=state.dashLayout.widgets.find(x=>x.id===id);if(!w)return;const T=DASH_TYPES[w.type];w.cfg=w.cfg||{};
@@ -796,7 +814,7 @@ function dashConfigSave(id){
     else if(c.t==='vehicleAll')w.cfg[c.k]=el.value==='all'?'all':+el.value;
     else if(c.t==='select'){const o=c.opts.find(o=>String(o[0])===el.value);w.cfg[c.k]=o?o[0]:el.value;}
     else if(c.t==='multi'){const order=c.opts.map(o=>o[0]);w.cfg[c.k]=[...document.querySelectorAll('[data-cf="'+c.k+'"]:checked')].map(x=>x.value).sort((a,b)=>order.indexOf(a)-order.indexOf(b));}});
-  w.size=document.getElementById('cf_size').value;closeSheet();saveDashLayout();render();
+  w.size=document.getElementById('cf_size').value;w.height=document.getElementById('cf_height').value;closeSheet();saveDashLayout();render();
 }
 // ---- data + card renderers ----
 const dayKey=d=>{const x=new Date(d);return isNaN(x)?'':x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');};
@@ -850,12 +868,12 @@ async function loadDashExtras(range){
     if(w.type==='summary'){
       if(range&&wcfg(w,'compare')){const cur=H.filter(it=>inR(it.date,range)),pr={from:shiftYear(range.from,-1),to:shiftYear(range.to,-1)},prev=H.filter(it=>inR(it.date,pr));
         if(prev.length){set('dcmp-total',deltaHtml(sum(cur),sum(prev)));set('dcmp-fuel',deltaHtml(sum(cur,'fillup'),sum(prev,'fillup')));set('dcmp-exp',deltaHtml(sum(cur,'expense'),sum(prev,'expense')));set('dcmp-note','▲▼ against the same period last year ('+money(sum(prev),0)+')');}}
-    } else if(w.type==='cars'||w.type==='car'){
+    } else if(w.type==='car'){
       const fields=wcfg(w,'fields')||CAR_DEFAULT;
-      const ps=w.type==='cars'?D.per.filter(p=>p.v.active!==false):D.per.filter(p=>p.v.id===wcfg(w,'vehicleId'));
-      if(!ps.length){set(id,'<div class="chart-card"><p class="empty">'+(w.type==='car'?'This car no longer exists – pick another one in the card settings.':'No active cars.')+'</p></div>');continue;}
+      const ps=D.per.filter(p=>p.v.id===wcfg(w,'vehicleId'));
+      if(!ps.length){set(id,'<div class="chart-card"><p class="empty">This car no longer exists – pick another one in the card settings.</p></div>');continue;}
       const S=await Promise.all(ps.map(p=>vstat(p.v.id)));if(state.page!=='dashboard')return;
-      set(id,'<div class="dash-cars'+(w.type==='car'?' one':'')+'">'+ps.map((p,i)=>carCardHtml(p,S[i]||{},fields,range,D.per.indexOf(p))).join('')+'</div>');
+      set(id,carCardHtml(ps[0],S[0]||{},fields,range,D.per.indexOf(ps[0])));
     } else if(w.type==='categories'){
       const vid=wcfg(w,'vehicleId'),cur=byCar(H,vid).filter(it=>inR(it.date,range));
       const cats={};cur.forEach(it=>{const v=vById[it.vehicleId]||{};const k=it.type==='fillup'?((v.fuelType==='Electric'||/^evcc#/.test(it.notes||''))?'Charging':'Fuel'):(it.category||'Other');cats[k]=(cats[k]||0)+(it.amount||0);});
@@ -886,10 +904,10 @@ async function loadDashExtras(range){
       D.per.forEach(p=>{const u=fuelUnit(p.v.fuelType).unit;p.fillups.filter(f=>new Date(f.date)>=since&&f.pricePerUnit>0&&f.fuelAmount>0&&!/^evcc#/.test(f.notes||'')).forEach(f=>{const nm=baseStation(f.station)||'—',k=nm+'\u0001'+u;const o=st[k]||(st[k]={nm,u,amt:0,cost:0,n:0,last:f.date});o.amt+=f.fuelAmount;o.cost+=f.pricePerUnit*f.fuelAmount;o.n++;if(new Date(f.date)>new Date(o.last))o.last=f.date;});});
       const rows=Object.values(st).map(o=>({...o,avg:o.cost/o.amt})).sort((a,b)=>a.u===b.u?a.avg-b.avg:a.u.localeCompare(b.u)),cheapest={};rows.forEach(r=>{if(!(r.u in cheapest))cheapest[r.u]=r.avg;});
       const lbl=(DASH_TYPES.stations.cfg[0].opts.find(o=>o[0]===days)||[0,days+' days'])[1];
-      set(id,dsec(w,icon('fuel')+' Station prices · '+lbl.toLowerCase(),rows.length?'<div style="overflow-x:auto"><table class="stbl"><thead><tr><th>Station</th><th>Avg price</th><th>Fill-ups</th><th>Last</th></tr></thead><tbody>'+rows.slice(0,12).map(r=>'<tr><td>'+esc(r.nm)+(r.avg===cheapest[r.u]&&rows.filter(x=>x.u===r.u).length>1?' <span class="chip down" style="padding:.05rem .45rem">cheapest</span>':'')+'</td><td>'+money(r.avg,3)+'/'+r.u+'</td><td>'+r.n+'</td><td>'+formatDate(r.last)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="empty">No fill-ups in this time.</p>'));
+      set(id,card(icon('fuel')+' Station prices · '+lbl.toLowerCase(),rows.length?'<div style="overflow-x:auto"><table class="stbl"><thead><tr><th>Station</th><th>Avg price</th><th>Fill-ups</th><th>Last</th></tr></thead><tbody>'+rows.slice(0,12).map(r=>'<tr><td>'+esc(r.nm)+(r.avg===cheapest[r.u]&&rows.filter(x=>x.u===r.u).length>1?' <span class="chip down" style="padding:.05rem .45rem">cheapest</span>':'')+'</td><td>'+money(r.avg,3)+'/'+r.u+'</td><td>'+r.n+'</td><td>'+formatDate(r.last)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="empty">No fill-ups in this time.</p>'));
     } else if(w.type==='ev'){
       const evRows=D.per.filter(p=>p.ev&&p.ev.sessions).map(p=>{const ms=(p.ev.monthly||[]).filter(m=>!range||(m.month>=range.from.slice(0,7)&&m.month<=range.to.slice(0,7)));const e=ms.reduce((s,m)=>s+(m.energy||0),0);const solar=ms.reduce((s,m)=>s+(m.energy||0)*(m.solarPct||0)/100,0);return {v:p.v,e,solar:e?solar/e*100:0,cost:ms.reduce((s,m)=>s+(m.cost||0),0),saved:ms.reduce((s,m)=>s+(m.saved||0),0)};}).filter(r=>r.e>0);
-      set(id,dsec(w,icon('zap')+' Charging (EVCC)',evRows.length?'<div style="overflow-x:auto"><table class="stbl"><thead><tr><th>Vehicle</th><th>kWh</th><th>Solar</th><th>Cost</th><th>Saved</th></tr></thead><tbody>'+evRows.map(r=>'<tr><td>'+esc(r.v.name)+'</td><td>'+nf(r.e,0)+'</td><td>'+nf(r.solar,0)+' %</td><td>'+money(r.cost,0)+'</td><td style="color:#10b981">'+money(r.saved,0)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="empty">No EVCC sessions in this period.</p>'));
+      set(id,card(icon('zap')+' Charging (EVCC)',evRows.length?'<div style="overflow-x:auto"><table class="stbl"><thead><tr><th>Vehicle</th><th>kWh</th><th>Solar</th><th>Cost</th><th>Saved</th></tr></thead><tbody>'+evRows.map(r=>'<tr><td>'+esc(r.v.name)+'</td><td>'+nf(r.e,0)+'</td><td>'+nf(r.solar,0)+' %</td><td>'+money(r.cost,0)+'</td><td style="color:#10b981">'+money(r.saved,0)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="empty">No EVCC sessions in this period.</p>'));
     }
   }
 }
