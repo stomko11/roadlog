@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"roadlog/db"
 	"roadlog/models"
@@ -69,4 +71,32 @@ func UpdateSettings(c *gin.Context) {
 	upsert("date_format", input.DateFormat)
 	upsert("timezone", input.Timezone)
 	c.JSON(http.StatusOK, input)
+}
+
+// Dashboard layout (which cards, their order, size and settings) is kept per user as JSON.
+func dashLayoutKey(c *gin.Context) string {
+	uid, _ := c.Get("userID")
+	return fmt.Sprintf("dashboard_layout_%v", uid)
+}
+
+func GetDashboardLayout(c *gin.Context) {
+	var p models.UserPreference
+	if db.DB.Where("`key` = ?", dashLayoutKey(c)).First(&p).Error != nil {
+		c.JSON(http.StatusOK, gin.H{"layout": nil})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"layout": p.Value})
+}
+
+func PutDashboardLayout(c *gin.Context) {
+	var in struct {
+		Layout string `json:"layout"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil || len(in.Layout) > 64*1024 || !json.Valid([]byte(in.Layout)) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid layout"})
+		return
+	}
+	key := dashLayoutKey(c)
+	db.DB.Where(models.UserPreference{Key: key}).Assign(models.UserPreference{Value: in.Layout}).FirstOrCreate(&models.UserPreference{})
+	c.JSON(http.StatusOK, gin.H{"ok": true})
 }

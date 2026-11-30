@@ -289,12 +289,13 @@ body.vm-desktop .sheet{border-radius:20px}
 /* dashboard extras */
 .dash-cars{display:grid;grid-template-columns:1fr;gap:.75rem;margin-bottom:1rem}
 body.vm-desktop .dash-cars{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.dash-cars.one,body.vm-desktop .dash-cars.one{grid-template-columns:1fr}
 .car-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:1rem 1.1rem;cursor:pointer;border-top:3px solid var(--cc,#3b82f6)}
 .car-card:hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--border));border-top-color:var(--cc,#3b82f6)}
 .car-card .top{display:flex;justify-content:space-between;align-items:baseline;gap:.5rem;margin-bottom:.6rem}
 .car-card .top strong{font-size:1rem}
 .car-card .top .amt{font-size:1.15rem;font-weight:700}
-.car-card .kv{display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem;margin-bottom:.6rem}
+.car-card .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:.4rem;margin-bottom:.6rem}
 .car-card .kv div{background:var(--surface-2);border-radius:10px;padding:.4rem .5rem}
 .car-card .kv b{display:block;font-size:.9rem}
 .car-card .kv span{font-size:.66rem;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
@@ -332,6 +333,23 @@ details.dsec[open]{padding-bottom:1rem}
 .stbl th{color:var(--muted);font-weight:500}
 .stbl td:first-child,.stbl th:first-child{text-align:left;white-space:normal}
 .stbl tr:last-child td{border-bottom:none}
+/* configurable dashboard */
+.wgrid{display:grid;grid-template-columns:1fr;gap:0 1rem}
+body.vm-desktop .wgrid{grid-template-columns:repeat(6,1fr)}
+.widget{min-width:0}
+body.vm-desktop .widget.sz-full{grid-column:span 6}body.vm-desktop .widget.sz-half{grid-column:span 3}body.vm-desktop .widget.sz-third{grid-column:span 2}
+.wgrid.editing .widget{outline:2px dashed color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:4px;border-radius:var(--radius);margin-bottom:1.4rem}
+.wgrid.editing .widget>div:not(.wtools){pointer-events:none;opacity:.85}
+.wtools{display:flex;align-items:center;gap:.3rem;margin-bottom:.4rem}
+.wtools .wname{flex:1;font-size:.78rem;font-weight:600;color:var(--accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wtools .icon-btn{width:32px;height:32px;font-size:.9rem}
+.wadd{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center;padding:.5rem 0}
+.wadd .btn{flex:1;min-width:140px}
+.icon-btn.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.chk-list{display:grid;grid-template-columns:1fr 1fr;gap:.3rem .8rem}
+.chk{display:flex;align-items:center;gap:.4rem;font-size:.88rem;color:var(--text)!important;margin:0!important;cursor:pointer}
+.chk input{width:auto!important;min-height:0!important}
+.sheet .form-group select{width:100%}
 .or-sep{display:flex;align-items:center;gap:.6rem;margin:1rem 0;color:var(--muted);font-size:.8rem}
 .or-sep::before,.or-sep::after{content:'';flex:1;height:1px;background:var(--border)}
 .btn-danger{background:#ef4444}
@@ -704,15 +722,90 @@ async function openAtt(id,mime){
 // Dashboard bar labels: 'bar' = value of each car (default, as before), 'total' = one sum per month,
 // 'off' = none. Older saved prefs only had dashShowValues=false for "none".
 function dashValMode(){return state.dashValMode||(state.dashShowValues===false?'off':'bar');}
-// ---- Dashboard extras: car cards, comparison, categories, averages, recent, upcoming, stations, EV ----
+// ---- Dashboard: configurable cards ----
+// The layout is per user and kept on the server (GET/PUT /api/dashboard/layout); without a saved one the
+// default below is used. Each card has a type, a size (desktop only) and its own settings.
 const DASH_COLORS=['#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6','#ec4899','#06b6d4','#84cc16','#f97316','#64748b'];
+const CAR_FIELDS=[['cost','Spent in period'],['consumption','Consumption'],['perKm','Cost per distance'],['odometer','Odometer'],['distance','Distance in period'],['fillups','Fill-ups in period'],['fuelCost','Fuel cost'],['expenses','Other expenses'],['avgPrice','Average price per unit'],['lastFill','Last fill-up']];
+const CAR_DEFAULT=['cost','consumption','perKm','odometer','lastFill'];
+const AVG_FIELDS=[['perMonth','Per month'],['perDay','Per day'],['distMonth','Distance per month'],['forecast','Year forecast']];
+const SIZE_OPTS=[['full','Full width'],['half','Half'],['third','Third']];
+const DASH_TYPES={
+  dueSoon:{name:'Due soon',desc:'Overdue payments and reminders and those due in the next 30 days',single:true,size:'full',cfg:[]},
+  summary:{name:'Summary',desc:'Total, fuel, expenses, distance and fill-ups for the period',single:true,size:'full',cfg:[{k:'compare',t:'bool',l:'Compare with the same period last year',d:true}]},
+  chart:{name:'Spending chart',desc:'Monthly bars per car (options under its own ⚙)',single:true,size:'full',cfg:[]},
+  cars:{name:'All cars',desc:'One card for every active car, new cars appear automatically',size:'full',cfg:[{k:'fields',t:'multi',l:'Show',opts:CAR_FIELDS,d:CAR_DEFAULT}]},
+  car:{name:'Car detail',desc:'One car you pick, with the values you choose',size:'third',cfg:[{k:'vehicleId',t:'vehicle',l:'Car'},{k:'fields',t:'multi',l:'Show',opts:CAR_FIELDS,d:CAR_DEFAULT}]},
+  categories:{name:'Where the money goes',desc:'Spending by category in the period',size:'half',cfg:[{k:'vehicleId',t:'vehicleAll',l:'Car',d:'all'}]},
+  averages:{name:'Averages',desc:'Per month, per day, distance per month, year forecast',size:'half',cfg:[{k:'fields',t:'multi',l:'Show',opts:AVG_FIELDS,d:AVG_FIELDS.map(f=>f[0])}]},
+  recent:{name:'Recent entries',desc:'Latest fill-ups and expenses',size:'half',cfg:[{k:'count',t:'select',l:'How many',opts:[[3,'3'],[5,'5'],[10,'10']],d:5},{k:'kind',t:'select',l:'Type',opts:[['all','Everything'],['fillup','Fill-ups'],['expense','Expenses']],d:'all'},{k:'vehicleId',t:'vehicleAll',l:'Car',d:'all'}]},
+  upcoming:{name:'Coming up',desc:'Payments and reminders after the next 30 days',size:'half',cfg:[{k:'count',t:'select',l:'How many',opts:[[3,'3'],[5,'5'],[10,'10']],d:5},{k:'vehicleId',t:'vehicleAll',l:'Car',d:'all'}]},
+  stations:{name:'Station prices',desc:'Average price per station, cheapest marked',size:'full',cfg:[{k:'days',t:'select',l:'Period',opts:[[30,'Last 30 days'],[90,'Last 90 days'],[180,'Last 6 months'],[365,'Last year']],d:90},{k:'collapsed',t:'bool',l:'Start collapsed',d:true}]},
+  ev:{name:'EV charging',desc:'EVCC sessions: kWh, solar share, cost, savings',size:'full',cfg:[{k:'collapsed',t:'bool',l:'Start collapsed',d:true}]}
+};
+let _wid=0;const newWid=()=>'w'+Date.now().toString(36)+(_wid++);
+function defaultDashLayout(){return {v:1,widgets:['dueSoon','summary','chart','cars','categories','averages','recent','upcoming','stations','ev'].map(t=>({id:t,type:t,size:DASH_TYPES[t].size,cfg:{}}))};}
+function wcfg(w,k){const def=(DASH_TYPES[w.type].cfg||[]).find(c=>c.k===k);return (w.cfg&&w.cfg[k]!==undefined)?w.cfg[k]:(def?def.d:undefined);}
+async function ensureDashLayout(){
+  if(state.dashLayout)return;
+  let L=null;try{const r=await api('/dashboard/layout');if(r&&r.layout)L=JSON.parse(r.layout);}catch(e){}
+  if(!L||!Array.isArray(L.widgets))L=defaultDashLayout();
+  L.widgets=L.widgets.filter(w=>DASH_TYPES[w.type]);
+  state.dashLayout=L;
+}
+async function saveDashLayout(){try{await api('/dashboard/layout',{method:'PUT',body:JSON.stringify({layout:JSON.stringify(state.dashLayout)})})}catch(e){alert('Could not save the dashboard: '+e.message)}}
+function toggleDashEdit(){state.dashEdit=!state.dashEdit;if(!state.dashEdit)saveDashLayout();render();}
+function dashMove(id,dir){const W=state.dashLayout.widgets,i=W.findIndex(w=>w.id===id),j=i+dir;if(i<0||j<0||j>=W.length)return;[W[i],W[j]]=[W[j],W[i]];render();}
+function dashRemove(id){state.dashLayout.widgets=state.dashLayout.widgets.filter(w=>w.id!==id);render();}
+function dashReset(){if(!confirm('Reset the dashboard to the default cards?'))return;state.dashLayout=defaultDashLayout();saveDashLayout();render();}
+function dashGrid(sync){
+  const W=state.dashLayout.widgets,ed=state.dashEdit;
+  const tools=w=>ed?'<div class="wtools"><span class="wname">'+esc(DASH_TYPES[w.type].name)+(w.type==='car'?' · '+esc(((state.vehicles||[]).find(v=>v.id===wcfg(w,'vehicleId'))||{}).name||'?'):'')+'</span><button class="icon-btn" title="Move up" onclick="dashMove(\''+w.id+'\',-1)">↑</button><button class="icon-btn" title="Move down" onclick="dashMove(\''+w.id+'\',1)">↓</button><button class="icon-btn" title="Settings" onclick="dashConfig(\''+w.id+'\')">'+icon('settings')+'</button><button class="icon-btn" style="color:#ef4444" title="Remove" onclick="dashRemove(\''+w.id+'\')">✕</button></div>':'';
+  const body=w=>w.type==='summary'?sync.summary:w.type==='chart'?sync.chart:w.type==='dueSoon'?'<div id="due-soon-section">'+(ed?'<p class="empty" style="padding:1rem">Shown when something is due</p>':'')+'</div>':'<div id="wb-'+w.id+'"></div>';
+  return '<div class="wgrid'+(ed?' editing':'')+'">'+W.map(w=>'<div class="widget sz-'+(w.size||DASH_TYPES[w.type].size)+'" data-wid="'+w.id+'">'+tools(w)+body(w)+'</div>').join('')
+    +(ed?'<div class="widget sz-full"><div class="wadd"><button class="btn btn-primary" onclick="dashAddSheet()">'+icon('plus')+' Add card</button><button class="btn btn-ghost" onclick="dashReset()">Reset to default</button><button class="btn btn-ok" onclick="toggleDashEdit()">✓ Done</button></div></div>':'')
+    +(!W.length&&!ed?'<p class="empty">No cards. Tap the pencil to add some.</p>':'')+'</div>';
+}
+// add + configure sheets
+function sheet(html){closeSheet();const d=document.createElement('div');d.className='sheet-bg open';d.id='cfg-sheet';d.onclick=e=>{if(e.target===d)closeSheet()};d.innerHTML='<div class="sheet" style="max-height:85vh;overflow-y:auto">'+html+'</div>';document.body.appendChild(d);}
+function closeSheet(){const s=document.getElementById('cfg-sheet');if(s)s.remove();}
+function dashAddSheet(){
+  const have=new Set(state.dashLayout.widgets.map(w=>w.type));
+  sheet('<h3>Add a card</h3>'+Object.keys(DASH_TYPES).filter(t=>!(DASH_TYPES[t].single&&have.has(t))).map(t=>'<button class="sheet-opt" onclick="dashAdd(\''+t+'\')"><span class="sic" style="background:var(--accent)">'+icon({cars:'car',car:'car',categories:'wallet',averages:'gauge',recent:'history',upcoming:'calendar',stations:'fuel',ev:'zap',summary:'dashboard',chart:'dashboard',dueSoon:'calendar'}[t])+'</span><span>'+DASH_TYPES[t].name+'<small>'+DASH_TYPES[t].desc+'</small></span></button>').join(''));
+}
+function dashAdd(t){const w={id:newWid(),type:t,size:DASH_TYPES[t].size,cfg:{}};state.dashLayout.widgets.push(w);closeSheet();
+  if((DASH_TYPES[t].cfg||[]).length){render().then(()=>dashConfig(w.id,true));}else render();}
+function dashConfig(id,isNew){
+  const w=state.dashLayout.widgets.find(x=>x.id===id);if(!w)return;const T=DASH_TYPES[w.type];
+  const veh=(state.vehicles||[]).filter(v=>v.active!==false);
+  const sel=(k,opts,cur)=>'<select id="cf_'+k+'">'+opts.map(o=>'<option value="'+o[0]+'" '+(String(o[0])===String(cur)?'selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select>';
+  const fields=(T.cfg||[]).map(c=>{const cur=wcfg(w,c.k);
+    if(c.t==='bool')return '<div class="setting-row"><span>'+c.l+'</span><button type="button" class="toggle '+(cur?'on':'')+'" id="cf_'+c.k+'" onclick="this.classList.toggle(\'on\')"></button></div>';
+    if(c.t==='vehicle')return '<div class="form-group"><label>'+c.l+'</label>'+sel(c.k,veh.map(v=>[v.id,v.name]),cur!==undefined?cur:(veh[0]||{}).id)+'</div>';
+    if(c.t==='vehicleAll')return '<div class="form-group"><label>'+c.l+'</label>'+sel(c.k,[['all','All cars']].concat(veh.map(v=>[v.id,v.name])),cur)+'</div>';
+    if(c.t==='select')return '<div class="form-group"><label>'+c.l+'</label>'+sel(c.k,c.opts,cur)+'</div>';
+    if(c.t==='multi')return '<div class="form-group"><label>'+c.l+'</label><div class="chk-list">'+c.opts.map(o=>'<label class="chk"><input type="checkbox" data-cf="'+c.k+'" value="'+o[0]+'" '+((cur||[]).includes(o[0])?'checked':'')+'> '+esc(o[1])+'</label>').join('')+'</div></div>';
+    return '';}).join('');
+  sheet('<h3>'+esc(T.name)+'</h3>'+fields+'<div class="form-group"><label>Width on a computer</label>'+sel('size',SIZE_OPTS,w.size||T.size)+'</div><div style="display:flex;gap:.5rem;margin-top:.5rem"><button class="btn btn-primary" style="flex:1" onclick="dashConfigSave(\''+id+'\')">Save</button><button class="btn btn-ghost" onclick="closeSheet()">Cancel</button></div>');
+}
+function dashConfigSave(id){
+  const w=state.dashLayout.widgets.find(x=>x.id===id);if(!w)return;const T=DASH_TYPES[w.type];w.cfg=w.cfg||{};
+  (T.cfg||[]).forEach(c=>{const el=document.getElementById('cf_'+c.k);
+    if(c.t==='bool')w.cfg[c.k]=el.classList.contains('on');
+    else if(c.t==='vehicle')w.cfg[c.k]=+el.value;
+    else if(c.t==='vehicleAll')w.cfg[c.k]=el.value==='all'?'all':+el.value;
+    else if(c.t==='select'){const o=c.opts.find(o=>String(o[0])===el.value);w.cfg[c.k]=o?o[0]:el.value;}
+    else if(c.t==='multi'){const order=c.opts.map(o=>o[0]);w.cfg[c.k]=[...document.querySelectorAll('[data-cf="'+c.k+'"]:checked')].map(x=>x.value).sort((a,b)=>order.indexOf(a)-order.indexOf(b));}});
+  w.size=document.getElementById('cf_size').value;closeSheet();saveDashLayout();render();
+}
+// ---- data + card renderers ----
 const dayKey=d=>{const x=new Date(d);return isNaN(x)?'':x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');};
 const inR=(d,r)=>{if(!r)return true;const k=dayKey(d);return k>=r.from&&k<=r.to;};
 const shiftYear=(k,n)=>{const y=+k.slice(0,4)+n;let s=y+k.slice(4);if(s.slice(5)==='02-29')s=y+'-02-28';return s;};
 const nf=(v,dec=0)=>(+v||0).toLocaleString(currLocale[currCode],{minimumFractionDigits:dec,maximumFractionDigits:dec});
 function deltaHtml(cur,prev){if(!(prev>0))return '';const ch=(cur-prev)/prev*100;if(!isFinite(ch))return '';return '<span class="dl '+(ch>0?'up':'down')+'" title="vs same period last year: '+money(prev,0)+'">'+(ch>0?'▲':'▼')+Math.abs(ch).toFixed(0)+'%</span>';}
-function dsec(id,title,body){let open=false;try{open=(JSON.parse(localStorage.getItem('roadlog_dash_open')||'{}'))[id]}catch(e){}
-  return '<details class="dsec" '+(open?'open':'')+' ontoggle="dsecToggle(\''+id+'\',this.open)"><summary><span style="display:flex;align-items:center;gap:.5rem">'+title+'</span></summary>'+body+'</details>';}
+function dsec(w,title,body){let open=!wcfg(w,'collapsed');try{const s=JSON.parse(localStorage.getItem('roadlog_dash_open')||'{}');if(s[w.id]!==undefined)open=s[w.id]}catch(e){}
+  return '<details class="dsec" '+(open?'open':'')+' ontoggle="dsecToggle(\''+w.id+'\',this.open)"><summary><span style="display:flex;align-items:center;gap:.5rem">'+title+'</span></summary>'+body+'</details>';}
 function dsecToggle(id,o){try{const s=JSON.parse(localStorage.getItem('roadlog_dash_open')||'{}');s[id]=o;localStorage.setItem('roadlog_dash_open',JSON.stringify(s))}catch(e){}}
 function card(title,body,extra){return '<div class="chart-card"><div class="chart-head"><h3>'+title+'</h3>'+(extra||'')+'</div>'+body+'</div>';}
 async function dashData(){
@@ -725,70 +818,80 @@ async function dashData(){
   const history=await api('/history')||[];
   const data={vehicles,per,history};state._dx={t:Date.now(),data};return data;
 }
+function carCardHtml(p,S,fields,range,i){
+  const v=p.v,u=fuelUnit(v.fuelType),col=v.color||DASH_COLORS[i%DASH_COLORS.length];
+  const fl=p.fillups.filter(f=>inR(f.date,range)),fuel=fl.reduce((s,f)=>s+(f.totalCost||0),0);
+  const exp=p.expenses.filter(e=>isPayment(e)&&inR(e.date,range)).reduce((s,e)=>s+(e.amount||0),0),cost=fuel+exp;
+  const odo=p.fillups.filter(f=>f.odometer>0).map(f=>f.odometer),dist=S.totalDistance||0,cons=S.avgConsumption||0;
+  const amt=fl.reduce((s,f)=>s+(f.fuelAmount||0),0),avgP=amt>0?fl.reduce((s,f)=>s+(f.pricePerUnit||0)*(f.fuelAmount||0),0)/amt:0;
+  const KV={consumption:[cons?nf(cons,1):'—',u.consumption],perKm:[dist?money(cost/dist,2):'—','per '+distUnit],odometer:[odo.length?nf(Math.max(...odo)):'—',distUnit+' total'],distance:[dist?nf(dist):'—',distUnit+' in period'],fillups:[String(fl.length),'fill-ups'],fuelCost:[money(fuel,0),'fuel'],expenses:[money(exp,0),'other'],avgPrice:[avgP?money(avgP,3):'—','per '+u.unit]};
+  const kv=fields.filter(f=>KV[f]).map(f=>'<div><b>'+KV[f][0]+'</b><span>'+esc(KV[f][1])+'</span></div>').join('');
+  const last=p.fillups[0];
+  return '<div class="car-card" style="--cc:'+esc(col)+'" onclick="if(!state.dashEdit)openVehicle('+v.id+')"><div class="top"><strong>'+esc(v.name)+'</strong>'+(fields.includes('cost')?'<span class="amt">'+money(cost,0)+'</span>':'')+'</div>'
+    +(kv?'<div class="kv">'+kv+'</div>':'')
+    +(fields.includes('lastFill')?(last?'<div class="last">'+icon(v.fuelType==='Electric'?'zap':'fuel')+' '+formatDate(last.date)+' · '+money(last.pricePerUnit,3)+'/'+u.unit+(last.station?' · '+esc(baseStation(last.station)):'')+'</div>':'<div class="last">No fill-ups yet</div>'):'')+'</div>';
+}
 async function loadDashExtras(range){
-  if(!document.getElementById('dash-cars'))return;
+  const W=(state.dashLayout||{widgets:[]}).widgets;
+  if(!document.querySelector('.wgrid'))return;
   let D;try{D=await dashData()}catch(e){return}
   if(state.page!=='dashboard')return;
   const statsV=new Set(D.vehicles.filter(v=>v.showInStats!==false).map(v=>v.id));
   const vById={};D.vehicles.forEach(v=>vById[v.id]=v);
   const H=D.history.filter(it=>statsV.has(it.vehicleId));
-  const cur=H.filter(it=>inR(it.date,range));
   const sum=(a,t)=>a.filter(it=>!t||it.type===t).reduce((s,it)=>s+(it.amount||0),0);
   const set=(id,html)=>{const el=document.getElementById(id);if(el)el.innerHTML=html;};
-  // 1) comparison with the same period a year earlier
-  if(range){const pr={from:shiftYear(range.from,-1),to:shiftYear(range.to,-1)};const prev=H.filter(it=>inR(it.date,pr));
-    if(prev.length){set('dcmp-total',deltaHtml(sum(cur),sum(prev)));set('dcmp-fuel',deltaHtml(sum(cur,'fillup'),sum(prev,'fillup')));set('dcmp-exp',deltaHtml(sum(cur,'expense'),sum(prev,'expense')));set('dcmp-note','▲▼ against the same period last year ('+money(sum(prev),0)+')');}}
-  // 2) one card per active car
-  const cars=D.per.filter(p=>p.v.active!==false);
-  // consumption and distance from the same per-vehicle stats as the vehicle page, so numbers match
+  const byCar=(arr,vid)=>vid==='all'||vid===undefined?arr:arr.filter(it=>it.vehicleId===vid);
+  const now=new Date(),today=dayKey(now);
   const qp=range?`?from=${range.from}&to=${range.to}`:'';
-  const vst=await Promise.all(cars.map(p=>api(`/vehicles/${p.v.id}/stats${qp}`).catch(()=>null)));
-  if(state.page!=='dashboard')return;
-  set('dash-cars',cars.map((p,i)=>{const S=vst[i]||{};
-    const v=p.v,u=fuelUnit(v.fuelType),col=v.color||DASH_COLORS[i%DASH_COLORS.length];
-    const fl=p.fillups.filter(f=>inR(f.date,range));
-    const cost=fl.reduce((s,f)=>s+(f.totalCost||0),0)+p.expenses.filter(e=>isPayment(e)&&inR(e.date,range)).reduce((s,e)=>s+(e.amount||0),0);
-    const odo=p.fillups.filter(f=>f.odometer>0).map(f=>f.odometer);
-    const dist=S.totalDistance||0,cons=S.avgConsumption||0;
-    const last=p.fillups[0];
-    return '<div class="car-card" style="--cc:'+esc(col)+'" onclick="openVehicle('+v.id+')"><div class="top"><strong>'+esc(v.name)+'</strong><span class="amt">'+money(cost,0)+'</span></div>'
-      +'<div class="kv"><div><b>'+(cons?nf(cons,1):'—')+'</b><span>'+u.consumption+'</span></div><div><b>'+(dist?money(cost/dist,2):'—')+'</b><span>per '+distUnit+'</span></div><div><b>'+(odo.length?nf(Math.max(...odo)):'—')+'</b><span>'+distUnit+' total</span></div></div>'
-      +(last?'<div class="last">'+icon('fuel')+' '+formatDate(last.date)+' · '+money(last.pricePerUnit,3)+'/'+u.unit+(last.station?' · '+esc(baseStation(last.station)):'')+'</div>':'<div class="last">No fill-ups yet</div>')+'</div>';
-  }).join(''));
-  // 3) where the money goes
-  const cats={};cur.forEach(it=>{const v=vById[it.vehicleId]||{};const k=it.type==='fillup'?((v.fuelType==='Electric'||/^evcc#/.test(it.notes||''))?'Charging':'Fuel'):(it.category||'Other');cats[k]=(cats[k]||0)+(it.amount||0);});
-  const tot=Object.values(cats).reduce((a,b)=>a+b,0);
-  const ck=Object.keys(cats).filter(k=>cats[k]>0).sort((a,b)=>cats[b]-cats[a]);
-  set('dash-cats',card('Where the money goes',ck.length?ck.map((k,i)=>{const pc=tot?cats[k]/tot*100:0;return '<div class="cat-row"><span class="nm">'+esc(k)+'</span><span class="bar"><i style="width:'+pc.toFixed(1)+'%;background:'+(k==='Fuel'?'#3b82f6':k==='Charging'?'#06b6d4':DASH_COLORS[(i+1)%DASH_COLORS.length])+'"></i></span><span class="v">'+money(cats[k],0)+'<small>'+pc.toFixed(0)+'%</small></span></div>';}).join(''):'<p class="empty">Nothing spent in this period.</p>'));
-  // 4) averages and the year forecast
-  const today=dayKey(new Date());
-  let from=range?range.from:(H.length?dayKey(H.reduce((m,it)=>new Date(it.date)<new Date(m)?it.date:m,H[0].date)):today);
-  let to=range?(range.to>today?today:range.to):today;
-  const days=Math.max(1,Math.round((new Date(to)-new Date(from))/86400000)+1),total=sum(cur);
-  const perMonth=total/days*30.44,dist=D.per.filter(p=>statsV.has(p.v.id)).reduce((s,p)=>{const so=p.fillups.filter(f=>f.odometer>0).slice().sort((a,b)=>a.odometer-b.odometer);let x=0;for(let k=1;k<so.length;k++){if(!inR(so[k].date,range))continue;const dd=so[k].odometer-so[k-1].odometer;if(dd>0&&dd<5000)x+=dd;}return s+x;},0);
-  const isYear=state.period==='year';
-  const y=new Date().getFullYear(),doy=Math.round((new Date(today)-new Date(y+'-01-01'))/86400000)+1,diy=((y%4===0&&y%100!==0)||y%400===0)?366:365;
-  set('dash-avg',card('Averages',`<div class="big-kpis"><div><b>${money(perMonth,0)}</b><span>per month</span></div><div><b>${money(total/days,2)}</b><span>per day</span></div><div><b>${dist?nf(dist/days*30.44):'—'}</b><span>${distUnit} per month</span></div><div><b>${isYear?money(total/doy*diy,0):money(perMonth*12,0)}</b><span>${isYear?'forecast for '+y:'per year at this pace'}</span></div></div><p style="font-size:.72rem;color:var(--muted);margin-top:.6rem">Based on ${nf(days)} days${isYear?'; yearly payments like insurance make the forecast jump when they are paid':''}.</p>`));
-  // 5) latest entries
-  const recent=H.slice().sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,5);
-  set('dash-recent',card('Recent',recent.length?recent.map(it=>{const f=it.type==='fillup';const v=vById[it.vehicleId]||{};const u=fuelUnit(v.fuelType);
-    return '<div class="mini-row" onclick="'+(f?'histEditFillup('+it.id+','+it.vehicleId+')':'editExpense('+it.id+','+it.vehicleId+')')+'"><span class="list-ic'+(f?'':' g')+'">'+icon(f?((v.fuelType==='Electric'||/^evcc#/.test(it.notes||''))?'zap':'fuel'):'receipt')+'</span><div class="t"><strong style="font-size:.85rem">'+esc(f?(baseStation(it.station)||'Fill-up'):(it.category||'Expense'))+'</strong><div>'+esc(it.vehicleName||'')+' · '+formatDate(it.date)+(f?' · '+nf(it.fuelAmount,1)+' '+u.unit:'')+'</div></div><div class="r">'+money(it.amount,2)+(f?'<small>'+money(it.pricePerUnit,3)+'/'+u.unit+'</small>':'')+'</div></div>';}).join('')+'<div style="text-align:right;margin-top:.4rem"><button class="linkbtn" onclick="state.page=\'history\';render()">All history →</button></div>':'<p class="empty">No entries yet.</p>'));
-  // 6) coming up: reminders and recurring payments further ahead than "Due soon" (30 days)
-  const now=new Date(),soon=new Date(now.getTime()+30*86400000),up=[];
-  D.per.forEach(p=>{p.reminders.filter(r=>!r.done&&r.dueDate&&new Date(r.dueDate)>soon).forEach(r=>up.push({t:r.title,v:p.v.name,d:r.dueDate,ic:'calendar',vid:p.v.id}));
-    p.expenses.filter(e=>e.recurring&&e.recurringActive!==false&&e.nextDue&&new Date(e.nextDue)>soon).forEach(e=>up.push({t:e.notes||e.category,v:p.v.name,d:e.nextDue,amt:e.amount,ic:'repeat',vid:p.v.id}));});
-  up.sort((a,b)=>new Date(a.d)-new Date(b.d));
-  const inDays=d=>{const n=Math.round((new Date(d)-now)/86400000);return n>60?'in '+Math.round(n/30.44)+' months':'in '+n+' days';};
-  set('dash-upcoming',card('Coming up',up.length?up.slice(0,5).map(x=>'<div class="mini-row" onclick="openVehicle('+x.vid+')"><span class="list-ic">'+icon(x.ic)+'</span><div class="t"><strong style="font-size:.85rem">'+esc(x.t)+'</strong><div>'+esc(x.v)+' · '+formatDate(x.d)+'</div></div><div class="r">'+(x.amt?money(x.amt,0):'')+'<small>'+inDays(x.d)+'</small></div></div>').join(''):'<p class="empty">Nothing scheduled beyond the next 30 days.</p>'));
-  // 7) station prices, last 90 days (weighted by amount), cheapest per unit
-  const since=new Date(now.getTime()-90*86400000),st={};
-  D.per.forEach(p=>{const u=fuelUnit(p.v.fuelType).unit;p.fillups.filter(f=>new Date(f.date)>=since&&f.pricePerUnit>0&&f.fuelAmount>0&&!/^evcc#/.test(f.notes||'')).forEach(f=>{const nm=baseStation(f.station)||'—',k=nm+'\u0001'+u;const o=st[k]||(st[k]={nm,u,amt:0,cost:0,n:0,last:f.date});o.amt+=f.fuelAmount;o.cost+=f.pricePerUnit*f.fuelAmount;o.n++;if(new Date(f.date)>new Date(o.last))o.last=f.date;});});
-  const rows=Object.values(st).map(o=>({...o,avg:o.cost/o.amt})).sort((a,b)=>a.u===b.u?a.avg-b.avg:a.u.localeCompare(b.u));
-  const cheapest={};rows.forEach(r=>{if(!(r.u in cheapest))cheapest[r.u]=r.avg;});
-  set('dash-stations',rows.length?dsec('stations',icon('fuel')+' Station prices · last 90 days','<div style="overflow-x:auto"><table class="stbl"><thead><tr><th>Station</th><th>Avg price</th><th>Fill-ups</th><th>Last</th></tr></thead><tbody>'+rows.slice(0,10).map(r=>'<tr><td>'+esc(r.nm)+(r.avg===cheapest[r.u]&&rows.filter(x=>x.u===r.u).length>1?' <span class="chip down" style="padding:.05rem .45rem">cheapest</span>':'')+'</td><td>'+money(r.avg,3)+'/'+r.u+'</td><td>'+r.n+'</td><td>'+formatDate(r.last)+'</td></tr>').join('')+'</tbody></table></div>'):'');
-  // 8) EV charging for the period (EVCC sessions)
-  const evRows=D.per.filter(p=>p.ev&&p.ev.sessions).map(p=>{const ms=(p.ev.monthly||[]).filter(m=>!range||(m.month>=range.from.slice(0,7)&&m.month<=range.to.slice(0,7)));const e=ms.reduce((s,m)=>s+(m.energy||0),0);const solar=ms.reduce((s,m)=>s+(m.energy||0)*(m.solarPct||0)/100,0);return {v:p.v,e,solar:e?solar/e*100:0,cost:ms.reduce((s,m)=>s+(m.cost||0),0),saved:ms.reduce((s,m)=>s+(m.saved||0),0)};}).filter(r=>r.e>0);
-  set('dash-ev',evRows.length?dsec('ev',icon('zap')+' Charging (EVCC)','<div style="overflow-x:auto"><table class="stbl"><thead><tr><th>Vehicle</th><th>kWh</th><th>Solar</th><th>Cost</th><th>Saved</th></tr></thead><tbody>'+evRows.map(r=>'<tr><td>'+esc(r.v.name)+'</td><td>'+nf(r.e,0)+'</td><td>'+nf(r.solar,0)+' %</td><td>'+money(r.cost,0)+'</td><td style="color:#10b981">'+money(r.saved,0)+'</td></tr>').join('')+'</tbody></table></div>'):'');
+  const statCache={};const vstat=id=>statCache[id]||(statCache[id]=api(`/vehicles/${id}/stats${qp}`).catch(()=>({})));
+  for(const w of W){
+    const id='wb-'+w.id;
+    if(w.type==='summary'){
+      if(range&&wcfg(w,'compare')){const cur=H.filter(it=>inR(it.date,range)),pr={from:shiftYear(range.from,-1),to:shiftYear(range.to,-1)},prev=H.filter(it=>inR(it.date,pr));
+        if(prev.length){set('dcmp-total',deltaHtml(sum(cur),sum(prev)));set('dcmp-fuel',deltaHtml(sum(cur,'fillup'),sum(prev,'fillup')));set('dcmp-exp',deltaHtml(sum(cur,'expense'),sum(prev,'expense')));set('dcmp-note','▲▼ against the same period last year ('+money(sum(prev),0)+')');}}
+    } else if(w.type==='cars'||w.type==='car'){
+      const fields=wcfg(w,'fields')||CAR_DEFAULT;
+      const ps=w.type==='cars'?D.per.filter(p=>p.v.active!==false):D.per.filter(p=>p.v.id===wcfg(w,'vehicleId'));
+      if(!ps.length){set(id,'<div class="chart-card"><p class="empty">'+(w.type==='car'?'This car no longer exists – pick another one in the card settings.':'No active cars.')+'</p></div>');continue;}
+      const S=await Promise.all(ps.map(p=>vstat(p.v.id)));if(state.page!=='dashboard')return;
+      set(id,'<div class="dash-cars'+(w.type==='car'?' one':'')+'">'+ps.map((p,i)=>carCardHtml(p,S[i]||{},fields,range,D.per.indexOf(p))).join('')+'</div>');
+    } else if(w.type==='categories'){
+      const vid=wcfg(w,'vehicleId'),cur=byCar(H,vid).filter(it=>inR(it.date,range));
+      const cats={};cur.forEach(it=>{const v=vById[it.vehicleId]||{};const k=it.type==='fillup'?((v.fuelType==='Electric'||/^evcc#/.test(it.notes||''))?'Charging':'Fuel'):(it.category||'Other');cats[k]=(cats[k]||0)+(it.amount||0);});
+      const tot=Object.values(cats).reduce((a,b)=>a+b,0),ck=Object.keys(cats).filter(k=>cats[k]>0).sort((a,b)=>cats[b]-cats[a]);
+      set(id,card('Where the money goes'+(vid!=='all'&&vById[vid]?' · '+esc(vById[vid].name):''),ck.length?ck.map((k,i)=>{const pc=tot?cats[k]/tot*100:0;return '<div class="cat-row"><span class="nm">'+esc(k)+'</span><span class="bar"><i style="width:'+pc.toFixed(1)+'%;background:'+(k==='Fuel'?'#3b82f6':k==='Charging'?'#06b6d4':DASH_COLORS[(i+1)%DASH_COLORS.length])+'"></i></span><span class="v">'+money(cats[k],0)+'<small>'+pc.toFixed(0)+'%</small></span></div>';}).join(''):'<p class="empty">Nothing spent in this period.</p>'));
+    } else if(w.type==='averages'){
+      const f=wcfg(w,'fields')||[],cur=H.filter(it=>inR(it.date,range));
+      const from=range?range.from:(H.length?dayKey(H.reduce((m,it)=>new Date(it.date)<new Date(m)?it.date:m,H[0].date)):today),to=range?(range.to>today?today:range.to):today;
+      const days=Math.max(1,Math.round((new Date(to)-new Date(from))/86400000)+1),total=sum(cur);
+      const dist=D.per.filter(p=>statsV.has(p.v.id)).reduce((s,p)=>{const so=p.fillups.filter(x=>x.odometer>0).slice().sort((a,b)=>a.odometer-b.odometer);let x=0;for(let k=1;k<so.length;k++){if(!inR(so[k].date,range))continue;const dd=so[k].odometer-so[k-1].odometer;if(dd>0&&dd<5000)x+=dd;}return s+x;},0);
+      const isYear=state.period==='year',y=now.getFullYear(),doy=Math.round((new Date(today)-new Date(y+'-01-01'))/86400000)+1,diy=((y%4===0&&y%100!==0)||y%400===0)?366:365;
+      const K={perMonth:[money(total/days*30.44,0),'per month'],perDay:[money(total/days,2),'per day'],distMonth:[dist?nf(dist/days*30.44):'—',distUnit+' per month'],forecast:[isYear?money(total/doy*diy,0):money(total/days*365,0),isYear?'forecast for '+y:'per year at this pace']};
+      set(id,card('Averages','<div class="big-kpis">'+f.map(k=>'<div><b>'+K[k][0]+'</b><span>'+K[k][1]+'</span></div>').join('')+'</div><p style="font-size:.72rem;color:var(--muted);margin-top:.6rem">Based on '+nf(days)+' days'+(isYear&&f.includes('forecast')?'; yearly payments like insurance make the forecast jump when they are paid':'')+'.</p>'));
+    } else if(w.type==='recent'){
+      const kind=wcfg(w,'kind'),n=+wcfg(w,'count')||5;
+      const recent=byCar(H,wcfg(w,'vehicleId')).filter(it=>kind==='all'||it.type===kind).slice().sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,n);
+      set(id,card('Recent',recent.length?recent.map(it=>{const f=it.type==='fillup',v=vById[it.vehicleId]||{},u=fuelUnit(v.fuelType);
+        return '<div class="mini-row" onclick="'+(f?'histEditFillup('+it.id+','+it.vehicleId+')':'editExpense('+it.id+','+it.vehicleId+')')+'"><span class="list-ic'+(f?'':' g')+'">'+icon(f?((v.fuelType==='Electric'||/^evcc#/.test(it.notes||''))?'zap':'fuel'):'receipt')+'</span><div class="t"><strong style="font-size:.85rem">'+esc(f?(baseStation(it.station)||'Fill-up'):(it.category||'Expense'))+'</strong><div>'+esc(it.vehicleName||'')+' · '+formatDate(it.date)+(f?' · '+nf(it.fuelAmount,1)+' '+u.unit:'')+'</div></div><div class="r">'+money(it.amount,2)+(f?'<small>'+money(it.pricePerUnit,3)+'/'+u.unit+'</small>':'')+'</div></div>';}).join('')+'<div style="text-align:right;margin-top:.4rem"><button class="linkbtn" onclick="state.page=\'history\';render()">All history →</button></div>':'<p class="empty">No entries yet.</p>'));
+    } else if(w.type==='upcoming'){
+      const soon=new Date(now.getTime()+30*86400000),up=[],vid=wcfg(w,'vehicleId');
+      D.per.filter(p=>vid==='all'||p.v.id===vid).forEach(p=>{p.reminders.filter(r=>!r.done&&r.dueDate&&new Date(r.dueDate)>soon).forEach(r=>up.push({t:r.title,v:p.v.name,d:r.dueDate,ic:'calendar',vid:p.v.id}));
+        p.expenses.filter(e=>e.recurring&&e.recurringActive!==false&&e.nextDue&&new Date(e.nextDue)>soon).forEach(e=>up.push({t:e.notes||e.category,v:p.v.name,d:e.nextDue,amt:e.amount,ic:'repeat',vid:p.v.id}));});
+      up.sort((a,b)=>new Date(a.d)-new Date(b.d));
+      const inDays=d=>{const n=Math.round((new Date(d)-now)/86400000);return n>60?'in '+Math.round(n/30.44)+' months':'in '+n+' days';};
+      set(id,card('Coming up',up.length?up.slice(0,+wcfg(w,'count')||5).map(x=>'<div class="mini-row" onclick="openVehicle('+x.vid+')"><span class="list-ic">'+icon(x.ic)+'</span><div class="t"><strong style="font-size:.85rem">'+esc(x.t)+'</strong><div>'+esc(x.v)+' · '+formatDate(x.d)+'</div></div><div class="r">'+(x.amt?money(x.amt,0):'')+'<small>'+inDays(x.d)+'</small></div></div>').join(''):'<p class="empty">Nothing scheduled beyond the next 30 days.</p>'));
+    } else if(w.type==='stations'){
+      const days=+wcfg(w,'days')||90,since=new Date(now.getTime()-days*86400000),st={};
+      D.per.forEach(p=>{const u=fuelUnit(p.v.fuelType).unit;p.fillups.filter(f=>new Date(f.date)>=since&&f.pricePerUnit>0&&f.fuelAmount>0&&!/^evcc#/.test(f.notes||'')).forEach(f=>{const nm=baseStation(f.station)||'—',k=nm+'\u0001'+u;const o=st[k]||(st[k]={nm,u,amt:0,cost:0,n:0,last:f.date});o.amt+=f.fuelAmount;o.cost+=f.pricePerUnit*f.fuelAmount;o.n++;if(new Date(f.date)>new Date(o.last))o.last=f.date;});});
+      const rows=Object.values(st).map(o=>({...o,avg:o.cost/o.amt})).sort((a,b)=>a.u===b.u?a.avg-b.avg:a.u.localeCompare(b.u)),cheapest={};rows.forEach(r=>{if(!(r.u in cheapest))cheapest[r.u]=r.avg;});
+      const lbl=(DASH_TYPES.stations.cfg[0].opts.find(o=>o[0]===days)||[0,days+' days'])[1];
+      set(id,dsec(w,icon('fuel')+' Station prices · '+lbl.toLowerCase(),rows.length?'<div style="overflow-x:auto"><table class="stbl"><thead><tr><th>Station</th><th>Avg price</th><th>Fill-ups</th><th>Last</th></tr></thead><tbody>'+rows.slice(0,12).map(r=>'<tr><td>'+esc(r.nm)+(r.avg===cheapest[r.u]&&rows.filter(x=>x.u===r.u).length>1?' <span class="chip down" style="padding:.05rem .45rem">cheapest</span>':'')+'</td><td>'+money(r.avg,3)+'/'+r.u+'</td><td>'+r.n+'</td><td>'+formatDate(r.last)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="empty">No fill-ups in this time.</p>'));
+    } else if(w.type==='ev'){
+      const evRows=D.per.filter(p=>p.ev&&p.ev.sessions).map(p=>{const ms=(p.ev.monthly||[]).filter(m=>!range||(m.month>=range.from.slice(0,7)&&m.month<=range.to.slice(0,7)));const e=ms.reduce((s,m)=>s+(m.energy||0),0);const solar=ms.reduce((s,m)=>s+(m.energy||0)*(m.solarPct||0)/100,0);return {v:p.v,e,solar:e?solar/e*100:0,cost:ms.reduce((s,m)=>s+(m.cost||0),0),saved:ms.reduce((s,m)=>s+(m.saved||0),0)};}).filter(r=>r.e>0);
+      set(id,dsec(w,icon('zap')+' Charging (EVCC)',evRows.length?'<div style="overflow-x:auto"><table class="stbl"><thead><tr><th>Vehicle</th><th>kWh</th><th>Solar</th><th>Cost</th><th>Saved</th></tr></thead><tbody>'+evRows.map(r=>'<tr><td>'+esc(r.v.name)+'</td><td>'+nf(r.e,0)+'</td><td>'+nf(r.solar,0)+' %</td><td>'+money(r.cost,0)+'</td><td style="color:#10b981">'+money(r.saved,0)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="empty">No EVCC sessions in this period.</p>'));
+    }
+  }
 }
 function openAddSheet(){const s=document.getElementById('add-sheet');if(s)s.classList.add('open');}
 function closeAddSheet(){const s=document.getElementById('add-sheet');if(s)s.classList.remove('open');}
@@ -833,18 +936,8 @@ async function render(pushState=true){
     const periodActive=state.period&&state.period!=='year';
     const graphFilterActive=(state.dashMetric&&state.dashMetric!=='cost')||(state.dashCostType&&state.dashCostType!=='all')||(state.hiddenVehicles&&state.hiddenVehicles.length);
     saveDashPrefs();
-    app.innerHTML=`${navBar('dashboard')}<div class="header"><h1>Dashboard</h1>
-      <div class="cog-wrap${state.openMenu==='period'?' open':''}">
-        <button class="cog-btn" title="Period" onclick="event.stopPropagation();state.openMenu=state.openMenu==='period'?null:'period';render()">${periodLabel} ▾</button>
-        <div class="cog-menu" style="min-width:170px">
-          <div class="cog-label">Period</div>
-          ${PERIODS.map(p=>`<button class="cog-opt ${state.period===p[0]?'on':''}" onclick="state.openMenu=null;state.period='${p[0]}';render()">${p[1]}</button>`).join('')}
-        </div>
-      </div>
-    </div>
-    ${state.period==='custom'?`<div style="display:flex;gap:.5rem;margin-bottom:1rem"><input type="date" value="${state.customFrom}" onchange="state.customFrom=this.value;render()" style="flex:1;padding:.4rem;border:1px solid var(--border);border-radius:.4rem;background:var(--bg);color:var(--text)"><input type="date" value="${state.customTo}" onchange="state.customTo=this.value;render()" style="flex:1;padding:.4rem;border:1px solid var(--border);border-radius:.4rem;background:var(--bg);color:var(--text)"></div>`:''}
-    <div id="due-soon-section"></div>
-    <div class="summary">
+    await ensureDashLayout();
+    const summaryHtml=`    <div class="summary">
       <div class="hero"><div class="big">${money(d.totalSpent,0)}<span id="dcmp-total"></span></div><div class="sub">this period · all-time ${money(allTime.totalSpent,0)}</div><div class="sub" id="dcmp-note"></div></div>
       <div class="mini">
         <div class="m"><div class="mv fuel">${money(d.fuelSpent,0)}<span id="dcmp-fuel"></span></div><div class="ml">Fuel</div></div>
@@ -853,7 +946,8 @@ async function render(pushState=true){
         <div class="m"><div class="mv">${d.totalFillups}</div><div class="ml">Fill-ups</div></div>
       </div>
     </div>
-    <div class="chart-card">
+`;
+    const chartHtml=`    <div class="chart-card">
       <div class="chart-head"><h3>Spending Overview</h3>
         <div class="cog-wrap${state.openMenu==='graph'?' open':''}">
           <button class="cog-btn${graphFilterActive?' active':''}" title="Chart options" onclick="event.stopPropagation();state.openMenu=state.openMenu==='graph'?null:'graph';render()">${icon('settings')}</button>
@@ -917,11 +1011,21 @@ async function render(pushState=true){
       return '<div class="veh-legend">'+legend+'</div><div class="chart-bars">'+barsHtml+'</div><div class="chart-foot">'+foot+'</div>';
     })():'<p class="empty">No data for this period.</p>'}
     </div>
-    <div id="dash-cars" class="dash-cars"></div>
-    <div class="dash-two"><div id="dash-cats"></div><div id="dash-avg"></div></div>
-    <div class="dash-two"><div id="dash-recent"></div><div id="dash-upcoming"></div></div>
-    <div id="dash-stations"></div>
-    <div id="dash-ev"></div>
+`;
+    app.innerHTML=`${navBar('dashboard')}<div class="header"><h1>Dashboard</h1>
+      <div style="display:flex;gap:.4rem;align-items:center">
+      <button class="icon-btn${state.dashEdit?' on':''}" title="${state.dashEdit?'Done':'Edit dashboard'}" onclick="toggleDashEdit()">${state.dashEdit?'✓':icon('edit')}</button>
+      <div class="cog-wrap${state.openMenu==='period'?' open':''}">
+        <button class="cog-btn" title="Period" onclick="event.stopPropagation();state.openMenu=state.openMenu==='period'?null:'period';render()">${periodLabel} ▾</button>
+        <div class="cog-menu" style="min-width:170px">
+          <div class="cog-label">Period</div>
+          ${PERIODS.map(p=>`<button class="cog-opt ${state.period===p[0]?'on':''}" onclick="state.openMenu=null;state.period='${p[0]}';render()">${p[1]}</button>`).join('')}
+        </div>
+      </div>
+      </div>
+    </div>
+    ${state.period==='custom'?`<div style="display:flex;gap:.5rem;margin-bottom:1rem"><input type="date" value="${state.customFrom}" onchange="state.customFrom=this.value;render()" style="flex:1;padding:.4rem;border:1px solid var(--border);border-radius:.4rem;background:var(--bg);color:var(--text)"><input type="date" value="${state.customTo}" onchange="state.customTo=this.value;render()" style="flex:1;padding:.4rem;border:1px solid var(--border);border-radius:.4rem;background:var(--bg);color:var(--text)"></div>`:''}
+    ${dashGrid({summary:summaryHtml,chart:chartHtml})}
 `;
     loadDueSoon();loadDashExtras(range);
     // open the chart scrolled to the most recent month (newest is on the right)

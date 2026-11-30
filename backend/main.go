@@ -52,6 +52,8 @@ func main() {
 	auth := api.Group("/", handlers.AuthMiddleware())
 	{
 		auth.GET("/dashboard", handlers.GetDashboard)
+		auth.GET("/dashboard/layout", handlers.GetDashboardLayout)
+		auth.PUT("/dashboard/layout", handlers.PutDashboardLayout)
 		auth.GET("/settings", handlers.GetSettings)
 		auth.PUT("/settings", handlers.UpdateSettings)
 
