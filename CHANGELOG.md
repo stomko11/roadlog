@@ -18,6 +18,7 @@
 - Security: self-registration is closed once any user exists (set `ALLOW_REGISTRATION=true` to reopen it). Vehicles are shared between users, so an open sign-up page on a public instance gave every newcomer all data. New users are added under Settings → Users
 - Security: without `JWT_SECRET` the server used a fixed key that is public in this repository, so anyone could sign a valid login token. A random key is now generated on first start and kept in `DATA_DIR/jwt_secret`. Everybody is logged out once after the update
 - Tokens are only accepted when signed with HS256
+- The login limit (5 per 15 minutes) now counts failed attempts only; successful sign-ins no longer lock you out
 - New fill-up: a price you typed yourself is no longer replaced by the remembered station price when you pick the station afterwards. The remembered price still fills in while the field holds the pre-filled value or is empty
 
 ## v0.11.0 (2026-11-14)

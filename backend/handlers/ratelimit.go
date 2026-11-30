@@ -38,8 +38,15 @@ func RateLimitMiddleware() gin.HandlerFunc {
 			return
 		}
 
-		rateStore[ip] = append(valid, now)
+		rateStore[ip] = valid
 		rateMu.Unlock()
 		c.Next()
+		// Only failed attempts count towards the limit. Counting successful logins too locked out
+		// anyone who simply signed in a few times within 15 minutes (several devices, re-logins).
+		if c.Writer.Status() >= 400 {
+			rateMu.Lock()
+			rateStore[ip] = append(rateStore[ip], now)
+			rateMu.Unlock()
+		}
 	}
 }
