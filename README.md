@@ -34,6 +34,8 @@ It's a single self-hosted container (Go + embedded frontend + SQLite) — nothin
 - **History** — a single filterable log of all fill-ups and expenses across every vehicle: filter by type, car, station, period, price and volume
 - **Per-vehicle charts** — consumption and price trends, plus an EV solar/grid monthly charging chart, all with a month/day toggle
 - **Multi-user** — shared vehicles, user management
+- **Receipts** — attach photos or PDFs to fill-ups and expenses
+- **Installable app (PWA)** — add to the home screen, with shortcuts for a new fill-up or expense
 - **Passkeys** — sign in with Face ID / Touch ID / Windows Hello / password manager; name, rename and remove them in Settings
 - **CSV import** — with smart column mapping and auto-guess
 - **CSV export & full backup/restore**, plus scheduled auto-backup to WebDAV/local

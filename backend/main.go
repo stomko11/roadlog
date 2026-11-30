@@ -19,6 +19,11 @@ var staticFS embed.FS
 //go:embed static/favicon.png
 var faviconData []byte
 
+// PWA: manifest, service worker and app icons.
+//
+//go:embed static/manifest.webmanifest static/sw.js static/icon-192.png static/icon-512.png static/apple-touch-icon.png
+var pwaFS embed.FS
+
 func main() {
 	if os.Getenv("DATA_DIR") == "" {
 		os.Setenv("DATA_DIR", ".")
@@ -53,6 +58,11 @@ func main() {
 		auth.GET("/users", handlers.ListUsers)
 		auth.POST("/users", handlers.CreateUser)
 		auth.PUT("/users/password", handlers.ChangePassword)
+		auth.GET("/attachments", handlers.ListAttachments)
+		auth.GET("/attachments/counts", handlers.AttachmentCounts)
+		auth.POST("/attachments", handlers.UploadAttachment)
+		auth.GET("/attachments/:id/file", handlers.GetAttachmentFile)
+		auth.DELETE("/attachments/:id", handlers.DeleteAttachment)
 		auth.GET("/passkeys", handlers.ListPasskeys)
 		auth.POST("/passkeys/register/begin", handlers.PasskeyRegisterBegin)
 		auth.POST("/passkeys/register/finish", handlers.PasskeyRegisterFinish)
@@ -132,6 +142,27 @@ func main() {
 	r.GET("/favicon.png", func(c *gin.Context) {
 		c.Data(http.StatusOK, "image/png", faviconData)
 	})
+	pwa := map[string]string{
+		"/manifest.webmanifest": "application/manifest+json",
+		"/sw.js":                "text/javascript; charset=utf-8",
+		"/icon-192.png":         "image/png",
+		"/icon-512.png":         "image/png",
+		"/apple-touch-icon.png": "image/png",
+	}
+	for path, ct := range pwa {
+		path, ct := path, ct
+		r.GET(path, func(c *gin.Context) {
+			data, err := pwaFS.ReadFile("static" + path)
+			if err != nil {
+				c.Status(http.StatusNotFound)
+				return
+			}
+			if path == "/sw.js" {
+				c.Header("Cache-Control", "no-cache")
+			}
+			c.Data(http.StatusOK, ct, data)
+		})
+	}
 
 	r.NoRoute(func(c *gin.Context) {
 		data, _ := staticFS.ReadFile("static/index.html")

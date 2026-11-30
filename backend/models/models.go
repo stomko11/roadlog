@@ -12,6 +12,17 @@ type User struct {
 	CreatedAt     time.Time `json:"createdAt"`
 }
 
+// Attachment is a receipt photo or PDF of a fill-up or expense; the file is DATA_DIR/attachments/<ID>.
+type Attachment struct {
+	ID        uint      `json:"id" gorm:"primaryKey"`
+	OwnerType string    `json:"ownerType" gorm:"index:idx_att_owner"`
+	OwnerID   uint      `json:"ownerId" gorm:"index:idx_att_owner"`
+	Filename  string    `json:"filename"`
+	Mime      string    `json:"mime"`
+	Size      int64     `json:"size"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
 // Passkey is one WebAuthn credential of a user. Data holds the full webauthn.Credential as JSON.
 type Passkey struct {
 	ID           uint       `json:"id" gorm:"primaryKey"`

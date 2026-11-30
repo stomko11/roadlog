@@ -15,6 +15,7 @@ func BulkDeleteFillups(c *gin.Context) {
 		return
 	}
 	db.DB.Where("id IN ?", input.IDs).Delete(&models.Fillup{})
+	deleteAttachmentsFor("fillup", input.IDs)
 	c.JSON(http.StatusOK, gin.H{"deleted": len(input.IDs)})
 }
 
@@ -25,5 +26,6 @@ func BulkDeleteExpenses(c *gin.Context) {
 		return
 	}
 	db.DB.Where("id IN ?", input.IDs).Delete(&models.Expense{})
+	deleteAttachmentsFor("expense", input.IDs)
 	c.JSON(http.StatusOK, gin.H{"deleted": len(input.IDs)})
 }

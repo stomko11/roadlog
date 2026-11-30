@@ -53,6 +53,7 @@ func UpdateExpense(c *gin.Context) {
 func DeleteExpense(c *gin.Context) {
 	id := parseUint(c.Param("id"))
 	db.DB.Delete(&models.Expense{}, id)
+	deleteAttachmentsFor("expense", []uint{id})
 	AuditLog(c, "delete", "expense", id, "")
 	c.Status(http.StatusNoContent)
 }

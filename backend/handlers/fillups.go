@@ -33,6 +33,7 @@ func CreateFillup(c *gin.Context) {
 func DeleteFillup(c *gin.Context) {
 	id := parseUint(c.Param("id"))
 	db.DB.Delete(&models.Fillup{}, id)
+	deleteAttachmentsFor("fillup", []uint{id})
 	AuditLog(c, "delete", "fillup", id, "")
 	c.Status(http.StatusNoContent)
 }
