@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.12.1 (unreleased)
+
+- Cost per km is split in two: **fuel / km** (or **charging / km** for electric cars) counts only fill-ups or charging, **total / km** adds all other expenses (insurance, service, tires…). Before, "per km" was always the total, which made an electric and a petrol car look almost the same. Shown on the vehicle page tiles, in the year-by-year table and as two separate values in the Car overview card
+
 ## v0.12.0 (2026-11-30)
 
 - Passkeys: sign in with Face ID, Touch ID, Windows Hello or a password manager. Add, rename and remove your passkeys under Settings → Passkeys; each shows when it was added and last used. Passwords keep working. Passkeys need HTTPS on your own domain (or http://localhost); the address is taken from the request, or from `ROADLOG_URL` when set
