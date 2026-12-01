@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.12.2 (unreleased)
+## v0.12.2 (2026-11-30)
 
 - Car overview card: choose whether the cost is shown per 1 km / mi or per 100 km / mi
 - Tapping a Car overview card on a phone no longer selects its text before opening the car
