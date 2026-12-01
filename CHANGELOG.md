@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.12.1 (unreleased)
+## v0.12.1 (2026-11-30)
 
 - Cost per km is split in two: **fuel / km** (or **charging / km** for electric cars) counts only fill-ups or charging, **total / km** adds all other expenses (insurance, service, tires…). Before, "per km" was always the total, which made an electric and a petrol car look almost the same. Shown on the vehicle page tiles, in the year-by-year table and as two separate values in the Car overview card
 
