@@ -290,7 +290,7 @@ body.vm-desktop .sheet{border-radius:20px}
 .dash-cars{display:grid;grid-template-columns:1fr;gap:.75rem;margin-bottom:1rem}
 body.vm-desktop .dash-cars{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
 .dash-cars.one,body.vm-desktop .dash-cars.one{grid-template-columns:1fr}
-.car-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:1rem 1.1rem;cursor:pointer;border-top:3px solid var(--cc,#3b82f6)}
+.car-card{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:1rem 1.1rem;cursor:pointer;border-top:3px solid var(--cc,#3b82f6)}
 .car-card:hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--border));border-top-color:var(--cc,#3b82f6)}
 .car-card .top{display:flex;justify-content:space-between;align-items:baseline;gap:.5rem;margin-bottom:.6rem}
 .car-card .top strong{font-size:1rem}
@@ -748,7 +748,7 @@ const DASH_TYPES={
   dueSoon:{name:'Due soon',desc:'Overdue payments and reminders and those due in the next 30 days',single:true,size:'12',cfg:[]},
   summary:{name:'Summary',defTitle:'Summary (no title unless you type one)',desc:'Total, fuel, expenses, distance and fill-ups for the period',single:true,size:'12',cfg:[{k:'compare',t:'bool',l:'Compare with the same period last year',d:true}]},
   chart:{name:'Spending chart',desc:'Monthly bars per car (options under its own ⚙)',single:true,size:'12',cfg:[]},
-  car:{name:'Car overview',desc:'One car you pick, with the values you choose',size:'4',cfg:[{k:'vehicleId',t:'vehicle',l:'Car'},{k:'fields',t:'multi',l:'Show',opts:CAR_FIELDS,d:CAR_DEFAULT}]},
+  car:{name:'Car overview',desc:'One car you pick, with the values you choose',size:'4',cfg:[{k:'vehicleId',t:'vehicle',l:'Car'},{k:'fields',t:'multi',l:'Show',opts:CAR_FIELDS,d:CAR_DEFAULT},{k:'per',t:'select',l:'Cost per distance shown',opts:[[1,'per 1 km / mi'],[100,'per 100 km / mi']],d:1}]},
   categories:{name:'Where the money goes',desc:'Spending by category in the period',size:'6',cfg:[{k:'vehicleId',t:'vehicleAll',l:'Car',d:'all'}]},
   averages:{name:'Averages',desc:'Per month, per day, distance per month, year forecast',size:'6',cfg:[{k:'fields',t:'multi',l:'Show',opts:AVG_FIELDS,d:AVG_FIELDS.map(f=>f[0])}]},
   recent:{name:'Recent entries',desc:'Latest fill-ups and expenses',size:'6',cfg:[{k:'count',t:'select',l:'How many',opts:[[3,'3'],[5,'5'],[10,'10']],d:5},{k:'kind',t:'select',l:'Type',opts:[['all','Everything'],['fillup','Fill-ups'],['expense','Expenses']],d:'all'},{k:'vehicleId',t:'vehicleAll',l:'Car',d:'all'}]},
@@ -847,13 +847,13 @@ async function dashData(){
   const history=await api('/history')||[];
   const data={vehicles,per,history};state._dx={t:Date.now(),data};return data;
 }
-function carCardHtml(p,S,fields,range,i,w){
+function carCardHtml(p,S,fields,range,i,w){const per=+wcfg(w,'per')||1;
   const v=p.v,u=fuelUnit(v.fuelType),col=v.color||DASH_COLORS[i%DASH_COLORS.length];
   const fl=p.fillups.filter(f=>inR(f.date,range)),fuel=fl.reduce((s,f)=>s+(f.totalCost||0),0);
   const exp=p.expenses.filter(e=>isPayment(e)&&inR(e.date,range)).reduce((s,e)=>s+(e.amount||0),0),cost=fuel+exp;
   const odo=p.fillups.filter(f=>f.odometer>0).map(f=>f.odometer),dist=S.totalDistance||0,cons=S.avgConsumption||0;
   const amt=fl.reduce((s,f)=>s+(f.fuelAmount||0),0),avgP=amt>0?fl.reduce((s,f)=>s+(f.pricePerUnit||0)*(f.fuelAmount||0),0)/amt:0;
-  const KV={consumption:[cons?nf(cons,1):'—',u.consumption],energyKm:[dist?money(fuel/dist,2):'—',energyWord(v.fuelType)+' / '+distUnit],perKm:[dist?money(cost/dist,2):'—','total / '+distUnit],odometer:[odo.length?nf(Math.max(...odo)):'—',distUnit+' total'],distance:[dist?nf(dist):'—',distUnit+' in period'],fillups:[String(fl.length),'fill-ups'],fuelCost:[money(fuel,0),'fuel'],expenses:[money(exp,0),'other'],avgPrice:[avgP?money(avgP,3):'—','per '+u.unit]};
+  const KV={consumption:[cons?nf(cons,1):'—',u.consumption],energyKm:[dist?money(fuel/dist*per,2):'—',energyWord(v.fuelType)+' / '+(per>1?per+' ':'')+distUnit],perKm:[dist?money(cost/dist*per,2):'—','total / '+(per>1?per+' ':'')+distUnit],odometer:[odo.length?nf(Math.max(...odo)):'—',distUnit+' total'],distance:[dist?nf(dist):'—',distUnit+' in period'],fillups:[String(fl.length),'fill-ups'],fuelCost:[money(fuel,0),'fuel'],expenses:[money(exp,0),'other'],avgPrice:[avgP?money(avgP,3):'—','per '+u.unit]};
   const kv=fields.filter(f=>KV[f]).map(f=>'<div><b>'+KV[f][0]+'</b><span>'+esc(KV[f][1])+'</span></div>').join('');
   const last=p.fillups[0];
   return '<div class="car-card" style="--cc:'+esc(col)+'" onclick="if(!state.dashEdit)openVehicle('+v.id+')"><div class="top"><strong>'+wTitle(w,esc(v.name))+'</strong>'+(fields.includes('cost')?'<span class="amt">'+money(cost,0)+'</span>':'')+'</div>'
