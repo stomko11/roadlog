@@ -96,10 +96,14 @@ func ExportExpenseCSV(c *gin.Context) {
 	db.DB.Where("vehicle_id = ?", vehicleID).Order("date asc").Find(&expenses)
 
 	var sb strings.Builder
-	sb.WriteString("Date,Amount,Category,Notes\n")
+	sb.WriteString("Date,Amount,Category,Notes,Odometer\n")
 	for _, e := range expenses {
-		sb.WriteString(fmt.Sprintf("%s,%.2f,%s,%s\n",
-			e.Date.Format("2006-01-02"), e.Amount, csvEscape(e.Category), csvEscape(e.Notes)))
+		odo := ""
+		if e.Odometer != nil {
+			odo = fmt.Sprintf("%.0f", *e.Odometer)
+		}
+		sb.WriteString(fmt.Sprintf("%s,%.2f,%s,%s,%s\n",
+			e.Date.Format("2006-01-02"), e.Amount, csvEscape(e.Category), csvEscape(e.Notes), odo))
 	}
 
 	filename := fmt.Sprintf("roadlog-expenses-%s-%s.csv", slugify(vehicle.Name), time.Now().Format("2006-01-02"))

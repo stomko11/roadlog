@@ -36,7 +36,8 @@ It's a single self-hosted container (Go + embedded frontend + SQLite) — nothin
 - **Vehicle lifecycle** — mark vehicles as inactive (won't appear in new entries) or hide from stats
 - **Smart fill-up form** — pre-fills last odometer, price, and station (configurable), plus **per-station price memory** (remembers the last price you paid at each saved station; a price you typed yourself is kept). Live hints show the price against your last fill-up and the range the amount gives at your average consumption
 - **Saved stations** — per fuel type, with autocomplete suggestions
-- **Other expenses** — insurance, service, repair, tires, parking, tolls, etc.
+- **Other expenses** — insurance, service, repair, tires, parking, tolls, etc., with an optional odometer reading
+- **Service reminders** — log a service and set the next one every N months and/or N km, whichever comes first; works for services entered afterwards, km-based reminders use the latest odometer
 - **Customizable dashboard** — a grid of cards you arrange yourself: tap the pencil to add, remove and reorder cards, give each a width (¼ to full) and height, rename or hide its title, and set its options. Saved per user. Cards:
   - **Car overview** — one car, with the values you pick (spent, consumption, cost per km, odometer, distance, fill-ups, average price, last fill-up)
   - **Summary** — total, fuel, expenses, distance and fill-ups, with the change against the same period last year

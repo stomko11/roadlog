@@ -71,6 +71,9 @@ type Expense struct {
 	Amount           float64    `json:"amount"`
 	Category         string     `json:"category"`
 	Notes            string     `json:"notes"`
+	// Odometer is informational only (e.g. "oil changed at 84 200 km"); no distance or consumption
+	// figure is calculated from it. It is the starting point of a km-based service reminder.
+	Odometer         *float64   `json:"odometer"`
 	Recurring        bool       `json:"recurring"`
 	Interval         string     `json:"interval"`
 	NextDue          *time.Time `json:"nextDue"`
@@ -135,6 +138,10 @@ type Reminder struct {
 	Title            string     `json:"title"`
 	DueDate          *time.Time `json:"dueDate"`
 	DueOdometer      *float64   `json:"dueOdometer"`
+	// ExpenseID links a service reminder to the expense (service visit) it was created from.
+	ExpenseID        *uint      `json:"expenseId" gorm:"index"`
+	// NotifyKmBefore: how many km before DueOdometer it counts as due soon (default 1000).
+	NotifyKmBefore   float64    `json:"notifyKmBefore"`
 	RepeatMonths     int        `json:"repeatMonths"`
 	RepeatKm         float64    `json:"repeatKm"`
 	NotifyDaysBefore int        `json:"notifyDaysBefore" gorm:"default:7"`

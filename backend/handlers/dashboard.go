@@ -210,18 +210,30 @@ func GetDueSoon(c *gin.Context) {
 	now := time.Now()
 	soon := now.AddDate(0, 0, 30)
 
-	var reminders []models.Reminder
-	db.DB.Where("done = ? AND due_date IS NOT NULL AND due_date <= ?", false, soon).Find(&reminders)
+	// due by date within 30 days, or by km within the reminder's km window (whichever comes first)
+	var open []models.Reminder
+	db.DB.Where("done = ?", false).Find(&open)
 
 	type ReminderItem struct {
 		models.Reminder
-		VehicleName string `json:"vehicleName"`
+		VehicleName string   `json:"vehicleName"`
+		KmLeft      *float64 `json:"kmLeft,omitempty"`
+		CurrentOdo  *float64 `json:"currentOdometer,omitempty"`
 	}
 	var reminderItems []ReminderItem
-	for _, r := range reminders {
+	for _, r := range open {
+		byDate := r.DueDate != nil && !r.DueDate.After(soon)
+		byKm, left, cur := ReminderDueByKm(r)
+		if !byDate && !byKm {
+			continue
+		}
 		var v models.Vehicle
 		db.DB.First(&v, r.VehicleID)
-		reminderItems = append(reminderItems, ReminderItem{Reminder: r, VehicleName: v.Name})
+		it := ReminderItem{Reminder: r, VehicleName: v.Name}
+		if r.DueOdometer != nil && cur > 0 {
+			it.KmLeft, it.CurrentOdo = &left, &cur
+		}
+		reminderItems = append(reminderItems, it)
 	}
 
 	var expenses []models.Expense

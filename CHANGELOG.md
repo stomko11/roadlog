@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.13.0 (2026-12-02)
+
+- Expenses can record the odometer reading (optional, for your records - no distance or consumption is calculated from it). Shown in the expense list and included in the expense CSV export and import
+- Service reminders from an expense: when you log a service, set the next one as every N months and/or every N km, whichever comes first (quick picks: 1 year, 2 years, 1 year / 15 000 km, 1 year / 20 000 km, 2 years / 30 000 km, 30 000 km). It counts from the expense's date and odometer, so a service entered afterwards still lands right; without an odometer the last known reading is used. A new service can close the reminder it takes care of. Editing the expense updates its reminder, deleting it removes the open reminder
+- Km-based reminders now really become due: "Due soon", notifications and "Coming up" use the latest odometer from fill-ups and expenses, with a configurable "remind me N km before" (default 1 000). Before, only reminders with a date showed up in "Due soon"
+- Marking a reminder done starts the next interval from today and the current odometer, not from the old due date
+- Reminder list shows when it is due by date and/or km, how far away that is, and highlights overdue ones
+
 ## v0.12.2 (2026-11-30)
 
 - Car overview card: choose whether the cost is shown per 1 km / mi or per 100 km / mi

@@ -150,14 +150,12 @@ func checkReminders() {
 			msg = fmt.Sprintf("Due: %s", r.DueDate.Format("2006-01-02"))
 		}
 
-		if r.DueOdometer != nil {
-			var lastFillup models.Fillup
-			if db.DB.Where("vehicle_id = ?", r.VehicleID).Order("odometer desc").First(&lastFillup).Error == nil {
-				if *r.DueOdometer-lastFillup.Odometer <= 500 {
-					notify = true
-					msg = fmt.Sprintf("Due at %.0f km (current: %.0f)", *r.DueOdometer, lastFillup.Odometer)
-				}
+		if due, _, cur := ReminderDueByKm(r); due {
+			notify = true
+			if msg != "" {
+				msg += " or "
 			}
+			msg += fmt.Sprintf("due at %.0f km (current: %.0f)", *r.DueOdometer, cur)
 		}
 
 		if notify {

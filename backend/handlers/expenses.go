@@ -44,6 +44,7 @@ func UpdateExpense(c *gin.Context) {
 	db.DB.Model(&e).Updates(map[string]interface{}{
 		"date": input.Date, "amount": input.Amount, "category": input.Category, "notes": input.Notes,
 		"interval": input.Interval, "next_due": input.NextDue, "notify_days_before": input.NotifyDaysBefore,
+		"odometer": input.Odometer,
 	})
 	db.DB.First(&e, e.ID)
 	AuditLog(c, "update", "expense", e.ID, e.Category)
@@ -54,6 +55,8 @@ func DeleteExpense(c *gin.Context) {
 	id := parseUint(c.Param("id"))
 	db.DB.Delete(&models.Expense{}, id)
 	deleteAttachmentsFor("expense", []uint{id})
+	// an open service reminder created from this expense goes with it; finished ones stay as history
+	db.DB.Where("expense_id = ? AND done = ?", id, false).Delete(&models.Reminder{})
 	AuditLog(c, "delete", "expense", id, "")
 	c.Status(http.StatusNoContent)
 }

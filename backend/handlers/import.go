@@ -188,6 +188,11 @@ func ImportExpenses(c *gin.Context) {
 		if idx, ok := input.Mapping["notes"]; ok && idx < len(row) {
 			e.Notes = strings.TrimSpace(row[idx])
 		}
+		if idx, ok := input.Mapping["odometer"]; ok && idx < len(row) {
+			if v := parseFloat(row[idx]); v > 0 {
+				e.Odometer = &v
+			}
+		}
 
 		if !input.ClearFirst {
 			var existing models.Expense

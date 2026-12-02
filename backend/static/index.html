@@ -359,6 +359,8 @@ body.vm-desktop .widget.w3{grid-column:span 3}body.vm-desktop .widget.w4{grid-co
 .chk{display:flex;align-items:center;gap:.4rem;font-size:.88rem;color:var(--text)!important;margin:0!important;cursor:pointer}
 .chk input{width:auto!important;min-height:0!important}
 .sheet .form-group select{width:100%}
+.svc-box{border:1px solid var(--border);border-radius:var(--radius-sm);padding:.7rem .8rem;margin-bottom:1rem;background:var(--surface-2)}
+.svc-box .form-group input{background:var(--surface)}
 .or-sep{display:flex;align-items:center;gap:.6rem;margin:1rem 0;color:var(--muted);font-size:.8rem}
 .or-sep::before,.or-sep::after{content:'';flex:1;height:1px;background:var(--border)}
 .btn-danger{background:#ef4444}
@@ -905,11 +907,17 @@ async function loadDashExtras(range){
         return '<div class="mini-row" onclick="'+(f?'histEditFillup('+it.id+','+it.vehicleId+')':'editExpense('+it.id+','+it.vehicleId+')')+'"><span class="list-ic'+(f?'':' g')+'">'+icon(f?((v.fuelType==='Electric'||/^evcc#/.test(it.notes||''))?'zap':'fuel'):'receipt')+'</span><div class="t"><strong style="font-size:.85rem">'+esc(f?(baseStation(it.station)||'Fill-up'):(it.category||'Expense'))+'</strong><div>'+esc(it.vehicleName||'')+' · '+formatDate(it.date)+(f?' · '+nf(it.fuelAmount,1)+' '+u.unit:'')+'</div></div><div class="r">'+money(it.amount,2)+(f?'<small>'+money(it.pricePerUnit,3)+'/'+u.unit+'</small>':'')+'</div></div>';}).join('')+'<div style="text-align:right;margin-top:.4rem"><button class="linkbtn" onclick="state.page=\'history\';render()">All history →</button></div>':'<p class="empty">No entries yet.</p>'));
     } else if(w.type==='upcoming'){
       const soon=new Date(now.getTime()+30*86400000),up=[],vid=wcfg(w,'vehicleId');
-      D.per.filter(p=>vid==='all'||p.v.id===vid).forEach(p=>{p.reminders.filter(r=>!r.done&&r.dueDate&&new Date(r.dueDate)>soon).forEach(r=>up.push({t:r.title,v:p.v.name,d:r.dueDate,ic:'calendar',vid:p.v.id}));
+      D.per.filter(p=>vid==='all'||p.v.id===vid).forEach(p=>{
+        // reminders not yet in "Due soon": date beyond 30 days and/or km beyond the reminder's window
+        const cur=Math.max(0,...p.fillups.map(f=>f.odometer||0),...p.expenses.map(e=>e.odometer||0));
+        p.reminders.filter(r=>!r.done&&(r.dueDate||r.dueOdometer)).forEach(r=>{
+          const byDate=r.dueDate&&new Date(r.dueDate)<=soon,byKm=r.dueOdometer&&cur&&(r.dueOdometer-cur)<=(r.notifyKmBefore||1000);
+          if(byDate||byKm)return;
+          up.push({t:r.title,v:p.v.name,d:r.dueDate||'9999-12-31',ic:'calendar',vid:p.v.id,km:r.dueOdometer?r.dueOdometer:null,kmLeft:r.dueOdometer&&cur?r.dueOdometer-cur:null,noDate:!r.dueDate});});
         p.expenses.filter(e=>e.recurring&&e.recurringActive!==false&&e.nextDue&&new Date(e.nextDue)>soon).forEach(e=>up.push({t:e.notes||e.category,v:p.v.name,d:e.nextDue,amt:e.amount,ic:'repeat',vid:p.v.id}));});
       up.sort((a,b)=>new Date(a.d)-new Date(b.d));
       const inDays=d=>{const n=Math.round((new Date(d)-now)/86400000);return n>60?'in '+Math.round(n/30.44)+' months':'in '+n+' days';};
-      set(id,card('Coming up',up.length?up.slice(0,+wcfg(w,'count')||5).map(x=>'<div class="mini-row" onclick="openVehicle('+x.vid+')"><span class="list-ic">'+icon(x.ic)+'</span><div class="t"><strong style="font-size:.85rem">'+esc(x.t)+'</strong><div>'+esc(x.v)+' · '+formatDate(x.d)+'</div></div><div class="r">'+(x.amt?money(x.amt,0):'')+'<small>'+inDays(x.d)+'</small></div></div>').join(''):'<p class="empty">Nothing scheduled beyond the next 30 days.</p>'));
+      set(id,card('Coming up',up.length?up.slice(0,+wcfg(w,'count')||5).map(x=>'<div class="mini-row" onclick="openVehicle('+x.vid+')"><span class="list-ic">'+icon(x.ic)+'</span><div class="t"><strong style="font-size:.85rem">'+esc(x.t)+'</strong><div>'+esc(x.v)+(x.noDate?'':' · '+formatDate(x.d))+(x.km?' · '+nf(x.km)+' '+distUnit:'')+'</div></div><div class="r">'+(x.amt?money(x.amt,0):'')+'<small>'+[x.noDate?'':inDays(x.d),x.kmLeft!=null?'in '+nf(x.kmLeft)+' '+distUnit:''].filter(Boolean).join(' or ')+'</small></div></div>').join(''):'<p class="empty">Nothing scheduled beyond the next 30 days.</p>'));
     } else if(w.type==='stations'){
       const days=+wcfg(w,'days')||90,since=new Date(now.getTime()-days*86400000),st={};
       D.per.forEach(p=>{const u=fuelUnit(p.v.fuelType).unit;p.fillups.filter(f=>new Date(f.date)>=since&&f.pricePerUnit>0&&f.fuelAmount>0&&!/^evcc#/.test(f.notes||'')).forEach(f=>{const nm=baseStation(f.station)||'—',k=nm+'\u0001'+u;const o=st[k]||(st[k]={nm,u,amt:0,cost:0,n:0,last:f.date});o.amt+=f.fuelAmount;o.cost+=f.pricePerUnit*f.fuelAmount;o.n++;if(new Date(f.date)>new Date(o.last))o.last=f.date;});});
@@ -922,6 +930,75 @@ async function loadDashExtras(range){
     }
   }
 }
+// ---- Service reminders from an expense ----
+// An expense (e.g. a service visit) can carry the odometer reading and start the next reminder:
+// every N months and/or every N km, whichever comes first, counted from the expense's date and
+// odometer - so a service entered afterwards ("I was at the garage today") still lands right.
+async function loadSvcCtx(vehicleId,expenseId){
+  const ctx={odo:0,reminders:[],linked:null};
+  try{const [rem,fl,ex]=await Promise.all([api(`/vehicles/${vehicleId}/reminders`),api(`/vehicles/${vehicleId}/fillups`),api(`/vehicles/${vehicleId}/expenses`)]);
+    ctx.reminders=(rem||[]);ctx.odo=Math.max(0,...(fl||[]).map(f=>f.odometer||0),...(ex||[]).filter(e=>e.id!==expenseId).map(e=>e.odometer||0));
+    if(expenseId)ctx.linked=ctx.reminders.filter(r=>r.expenseId===expenseId).sort((a,b)=>a.done-b.done||b.id-a.id)[0]||null;}catch(e){}
+  state.svcCtx=ctx;
+}
+function odoField(p,val){const c=state.svcCtx||{};
+  return '<div class="form-group"><label>Odometer <span style="font-weight:400">(optional, for your records)</span></label><div class="unit-input"><input type="text" inputmode="numeric" id="'+p+'_odo" value="'+(val?Math.round(val):'')+'" placeholder="'+(c.odo?'last known '+nf(c.odo):'e.g. 84200')+'" oninput="svcPreview(\''+p+'\')"><span class="unit">'+distUnit+'</span></div><div class="prefill-hint">Not used for distance or consumption.</div></div>';}
+function svcBlock(p,linked){
+  const s=(p==='ex'&&state.svc)||{};const on=linked?!linked.done:!!s.on;
+  const title=linked?linked.title:(s.title||''),m=linked?linked.repeatMonths:(s.months||''),k=linked?linked.repeatKm:(s.km||''),kb=linked?(linked.notifyKmBefore||''):(s.kmBefore||'');
+  const open=((state.svcCtx||{}).reminders||[]).filter(r=>!r.done&&(!linked||r.id!==linked.id));
+  const chip=(t,a,b)=>'<button type="button" class="chip" onclick="svcQuick(\''+p+'\','+a+','+b+')">'+t+'</button>';
+  return '<div class="svc-box"><div class="setting-row" style="border:none;padding:.2rem 0"><span><strong>Next service reminder</strong><br><span style="font-size:.75rem;color:var(--muted)">Every N months and/or N '+distUnit+', whichever comes first</span></span><button type="button" class="toggle '+(on?'on':'')+'" id="'+p+'_svc_on" onclick="this.classList.toggle(\'on\');svcPreview(\''+p+'\')"></button></div>'
+   +'<div id="'+p+'_svc_body" style="display:'+(on?'block':'none')+'">'
+   +'<div class="form-group"><label>Reminder title</label><input id="'+p+'_svc_title" value="'+esc(title)+'" placeholder="e.g. Service, Oil change, Inspection" oninput="svcPreview(\''+p+'\')"></div>'
+   +'<div style="display:flex;flex-wrap:wrap;gap:.35rem;margin:-.4rem 0 .8rem">'+chip('1 year',12,0)+chip('2 years',24,0)+chip('1 year / 15 000 '+distUnit,12,15000)+chip('1 year / 20 000 '+distUnit,12,20000)+chip('2 years / 30 000 '+distUnit,24,30000)+chip('30 000 '+distUnit,0,30000)+'</div>'
+   +'<div style="display:flex;gap:.6rem"><div class="form-group" style="flex:1"><label>Every (months)</label><input type="number" min="0" id="'+p+'_svc_m" value="'+(m||'')+'" placeholder="—" oninput="svcPreview(\''+p+'\')"></div><div class="form-group" style="flex:1"><label>Every ('+distUnit+')</label><input type="number" min="0" step="500" id="'+p+'_svc_k" value="'+(k||'')+'" placeholder="—" oninput="svcPreview(\''+p+'\')"></div></div>'
+   +'<div class="form-group"><label>Remind me ('+distUnit+' before)</label><input type="number" min="0" step="100" id="'+p+'_svc_kb" value="'+(kb||'')+'" placeholder="1000"></div>'
+   +(open.length?'<div class="form-group"><label>Close a reminder this service takes care of</label><select id="'+p+'_svc_close"><option value="">— none —</option>'+open.map(r=>'<option value="'+r.id+'">'+esc(r.title)+(r.dueDate?' · '+formatDate(r.dueDate):'')+(r.dueOdometer?' · '+nf(r.dueOdometer)+' '+distUnit:'')+'</option>').join('')+'</select></div>':'')
+   +'<div class="chip" id="'+p+'_svc_prev" style="display:flex;white-space:normal;line-height:1.35;padding:.5rem .7rem"></div>'
+   +'</div></div>';
+}
+function svcQuick(p,m,k){document.getElementById(p+'_svc_m').value=m||'';document.getElementById(p+'_svc_k').value=k||'';svcPreview(p);}
+function readSvc(p){const g=id=>document.getElementById(p+'_svc_'+id);if(!g('on'))return {on:false};
+  return {on:g('on').classList.contains('on'),title:(g('title').value||'').trim(),months:+g('m').value||0,km:+g('k').value||0,kmBefore:+g('kb').value||0,closeId:g('close')?+g('close').value||0:0};}
+// Next due date / km from the expense date and odometer (or the last known odometer).
+function svcNext(p){const s=readSvc(p),dEl=document.getElementById(p+'_date'),d=dEl&&dEl.value?new Date(dEl.value):new Date();
+  const odo=parseNum(p+'_odo')||((state.svcCtx||{}).odo||0),out={s,odo,usedLast:!parseNum(p+'_odo')};
+  if(s.months){const n=new Date(d);n.setMonth(n.getMonth()+s.months);out.date=n;}
+  if(s.km&&odo)out.km=odo+s.km;
+  return out;}
+function svcPreview(p){
+  const on=document.getElementById(p+'_svc_on');if(!on)return;
+  const body=document.getElementById(p+'_svc_body');if(body)body.style.display=on.classList.contains('on')?'block':'none';
+  const t=document.getElementById(p+'_svc_title');if(t&&!t.value){const n=document.getElementById(p+'_notes'),c=document.getElementById(p+'_cat');t.placeholder=(n&&n.value)||(c&&c.value)||'Service';}
+  const el=document.getElementById(p+'_svc_prev');if(!el)return;
+  const x=svcNext(p),parts=[];
+  if(x.date)parts.push(formatDate(x.date));
+  if(x.km)parts.push(nf(x.km)+' '+distUnit);
+  let txt=parts.length?('Next: '+parts.join(' or ')+(parts.length>1?', whichever comes first':'')):'Set months and/or '+distUnit+'.';
+  if(x.s.km&&!x.odo)txt+=' · Enter the odometer to get a '+distUnit+' target.';
+  else if(x.s.km&&x.usedLast)txt+=' · Counted from the last known odometer ('+nf(x.odo)+' '+distUnit+').';
+  el.innerHTML=icon('calendar')+' '+txt;
+}
+async function saveSvcReminder(p,exp,linked){
+  const x=svcNext(p),s=x.s;
+  try{
+    if(!s.on){if(linked&&!linked.done)await api('/reminders/'+linked.id,{method:'DELETE'});return}
+    if(!s.months&&!s.km)return;
+    const cat=document.getElementById(p+'_cat');
+    const data={title:s.title||(exp.notes||'').trim()||(cat?cat.value:'')||'Service',notes:'',repeatMonths:s.months,repeatKm:s.km,notifyKmBefore:s.kmBefore,expenseId:exp.id,dueDate:x.date?x.date.toISOString():null,dueOdometer:x.km||null};
+    if(linked&&!linked.done)await api('/reminders/'+linked.id,{method:'PUT',body:JSON.stringify(data)});
+    else await api(`/vehicles/${state.vehicleId}/reminders`,{method:'POST',body:JSON.stringify(data)});
+    if(s.closeId)await api('/reminders/'+s.closeId+'/done?next=false',{method:'POST'});
+  }catch(e){alert('Expense saved, but the reminder was not: '+e.message)}
+}
+// "due 30/11/2027 or at 104 200 km (in 8 000 km)" for a reminder; curOdo = latest known reading
+function reminderDueText(r,curOdo){const p=[];
+  if(r.dueDate){const days=Math.round((new Date(r.dueDate)-new Date())/86400000);p.push(formatDate(r.dueDate)+(days<0?' (overdue)':days<=60?' (in '+days+' days)':''));}
+  if(r.dueOdometer){const left=curOdo?r.dueOdometer-curOdo:null;p.push('at '+nf(r.dueOdometer)+' '+distUnit+(left===null?'':left<0?' ('+nf(-left)+' '+distUnit+' over)':' (in '+nf(left)+' '+distUnit+')'));}
+  const every=[r.repeatMonths?r.repeatMonths+' months':'',r.repeatKm?nf(r.repeatKm)+' '+distUnit:''].filter(Boolean).join(' or ');
+  return (p.length?'Due '+p.join(' or '):'No due date')+(every?' · every '+every+(r.repeatMonths&&r.repeatKm?', whichever first':''):'');}
+function reminderOverdue(r,curOdo){return (r.dueDate&&new Date(r.dueDate)<new Date())||(r.dueOdometer&&curOdo&&curOdo>=r.dueOdometer);}
 function openAddSheet(){const s=document.getElementById('add-sheet');if(s)s.classList.add('open');}
 function closeAddSheet(){const s=document.getElementById('add-sheet');if(s)s.classList.remove('open');}
 
@@ -1141,7 +1218,7 @@ async function render(pushState=true){
     ${chartData.length>1?`<div class="chart-card"><div class="chart-head"><h3>Price Trend (${curr}/${u.unit})</h3></div>${bucketChart(chartData,'pricePerUnit','avg','#f59e0b',v=>money(v,2),cFrom,cTo,vDaily)}</div>`:''}
     ${yearByYear(state.fillups,expenses,vehicle.fuelType)}
     <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap"><h2>Fill-up History</h2><div style="display:flex;gap:.5rem;align-items:center">${(()=>{const sts=[...new Set(state.fillups.filter(f=>f.station).map(f=>baseStation(f.station)).filter(Boolean))].sort();return sts.length?'<select style="padding:.3rem .5rem;border:1px solid var(--border);border-radius:.5rem;background:var(--bg);color:var(--text);font-size:.8rem" onchange="state.fFilterStation=this.value;state.fPage=1;render()"><option value="">All stations</option>'+sts.map(s=>'<option value="'+s.replace(/"/g,'&quot;')+'" '+(state.fFilterStation===s?'selected':'')+'>'+s+'</option>').join('')+'</select>':''})()}${state.fillups.length?'<button class="btn btn-sm" style="background:var(--border)" onclick="toggleBulkSelect(\'fillups\')">☑ Select</button>':''}</div></div><div id="bulk-fillups-bar" style="display:none;margin-bottom:.5rem"><button class="btn btn-sm" style="background:#ef4444" onclick="bulkDeleteFillups()">🗑 Delete Selected</button> <button class="btn btn-sm" style="background:var(--border)" onclick="toggleBulkSelect('fillups')">Cancel</button></div>${(()=>{const ff=state.fFilterStation?state.fillups.filter(f=>baseStation(f.station)===state.fFilterStation):state.fillups;const pg=state.fPage||1,ps=10,total=ff.length,pages=Math.ceil(total/ps),items=ff.slice((pg-1)*ps,pg*ps);return items.length?items.map(f=>`<div class="card" onclick="state.bulkMode==='fillups'?toggleCheck('bf_${f.id}'):editFillup(${f.id})"><div class="list-row"><input type="checkbox" id="bf_${f.id}" data-id="${f.id}" class="bulk-f" style="display:none" onclick="event.stopPropagation()"><span class="list-ic">${icon('fuel')}</span><div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between;gap:.5rem"><strong>${formatDate(f.date)}${attClip('fillup',f.id)}</strong><strong>${money(f.totalCost,2)}</strong></div><div style="font-size:.82rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${f.odometer.toFixed(0)} ${distUnit} · ${f.fuelAmount.toFixed(1)} ${u.unit} @ ${money(f.pricePerUnit,3)} · ${esc(f.station||'—')}</div></div></div></div>`).join('')+(pages>1?paginator(pg,pages,'fPage'):''):'<p class="empty">No fill-ups yet.</p>'})()}
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1rem"><h2>Expenses</h2>${expenses.length?'<button class="btn btn-sm" style="background:var(--border)" onclick="toggleBulkSelect(\'expenses\')">☑ Select</button>':''}</div><div id="bulk-expenses-bar" style="display:none;margin-bottom:.5rem"><button class="btn btn-sm" style="background:#ef4444" onclick="bulkDeleteExpenses()">🗑 Delete Selected</button> <button class="btn btn-sm" style="background:var(--border)" onclick="toggleBulkSelect('expenses')">Cancel</button></div>${(()=>{const pg=state.ePage||1,ps=10,total=expenses.length,pages=Math.ceil(total/ps),items=expenses.slice((pg-1)*ps,pg*ps);return items.length?items.map(e=>{const ico=e.recurring?'<span class="list-ic g"'+(e.recurringActive===false?' style="opacity:.45"':'')+'>'+icon('repeat')+'</span>':'<span class="list-ic g">'+icon('receipt')+'</span>';const badge=e.recurring&&e.recurringActive!==false?` <span class="chip" style="padding:.05rem .45rem">${esc(e.interval)} · next ${e.nextDue?formatDate(e.nextDue):''}</span>`:'';return`<div class="card" onclick="state.bulkMode==='expenses'?toggleCheck('be_${e.id}'):editExpense(${e.id},${state.vehicleId})"><div class="list-row"><input type="checkbox" id="be_${e.id}" data-id="${e.id}" class="bulk-e" style="display:none" onclick="event.stopPropagation()">${ico}<div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between;gap:.5rem"><strong>${formatDate(e.date)}${attClip('expense',e.id)}${badge}</strong><strong>${money(e.amount,2)}</strong></div><div style="font-size:.82rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(e.category)} · ${esc(e.notes||'—')}</div></div></div></div>`}).join('')+(pages>1?paginator(pg,pages,'ePage'):''):'<p class="empty">No expenses yet.</p>'})()}
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1rem"><h2>Expenses</h2>${expenses.length?'<button class="btn btn-sm" style="background:var(--border)" onclick="toggleBulkSelect(\'expenses\')">☑ Select</button>':''}</div><div id="bulk-expenses-bar" style="display:none;margin-bottom:.5rem"><button class="btn btn-sm" style="background:#ef4444" onclick="bulkDeleteExpenses()">🗑 Delete Selected</button> <button class="btn btn-sm" style="background:var(--border)" onclick="toggleBulkSelect('expenses')">Cancel</button></div>${(()=>{const pg=state.ePage||1,ps=10,total=expenses.length,pages=Math.ceil(total/ps),items=expenses.slice((pg-1)*ps,pg*ps);return items.length?items.map(e=>{const ico=e.recurring?'<span class="list-ic g"'+(e.recurringActive===false?' style="opacity:.45"':'')+'>'+icon('repeat')+'</span>':'<span class="list-ic g">'+icon('receipt')+'</span>';const badge=e.recurring&&e.recurringActive!==false?` <span class="chip" style="padding:.05rem .45rem">${esc(e.interval)} · next ${e.nextDue?formatDate(e.nextDue):''}</span>`:'';return`<div class="card" onclick="state.bulkMode==='expenses'?toggleCheck('be_${e.id}'):editExpense(${e.id},${state.vehicleId})"><div class="list-row"><input type="checkbox" id="be_${e.id}" data-id="${e.id}" class="bulk-e" style="display:none" onclick="event.stopPropagation()">${ico}<div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between;gap:.5rem"><strong>${formatDate(e.date)}${attClip('expense',e.id)}${badge}</strong><strong>${money(e.amount,2)}</strong></div><div style="font-size:.82rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(e.category)}${e.odometer?' · '+nf(e.odometer)+' '+distUnit:''} · ${esc(e.notes||'—')}</div></div></div></div>`}).join('')+(pages>1?paginator(pg,pages,'ePage'):''):'<p class="empty">No expenses yet.</p>'})()}
     <div id="reminders-section"></div>`;
     if(vehicle.fuelType==='Electric'||vehicle.fuelType==='Plugin Hybrid')loadEVDashboard();
     loadRemindersSection();
@@ -1194,13 +1271,16 @@ async function render(pushState=true){
 
   } else if(state.page==='addExpense'){
     const ef=state.exForm||{};
-    if(!state.exForm)state.newAtt=[];
+    if(!state.exForm){state.newAtt=[];state.svc=null;}
+    await loadSvcCtx(state.vehicleId,null);
     app.innerHTML=`${navBar('vehicles')}<div class="page-title"><button class="icon-btn" title="Cancel" onclick="openVehicle(${state.vehicleId})">${icon('back')}</button><h1>New expense</h1></div>
     <form class="card" style="cursor:default" onsubmit="submitExpense(event)">
     <div class="form-group"><label>Date & Time</label><input type="datetime-local" id="ex_date" required value="${ef.date||localDT()}" onclick="this.showPicker()"></div>
     <div class="form-group"><label>Amount (${curr})</label><input type="text" inputmode="decimal" id="ex_amount" required value="${ef.amount||''}" placeholder="e.g. 45.00"></div>
     <div class="form-group"><label>Category</label><select id="ex_cat">${['Insurance','Service','Repair','Tires','Car Wash','Parking','Tolls','Tax','Other'].map(c=>`<option ${c===(ef.cat||'')?'selected':''}>${c}</option>`).join('')}</select></div>
-    <div class="form-group"><label>Notes</label><input id="ex_notes" value="${esc(ef.notes||'')}" placeholder="Optional"></div>
+    <div class="form-group"><label>Notes</label><input id="ex_notes" value="${esc(ef.notes||'')}" placeholder="Optional" oninput="svcPreview('ex')"></div>
+    ${odoField('ex',ef.odo)}
+    ${svcBlock('ex',null)}
     <div class="form-group"><div style="display:flex;align-items:center;gap:.5rem"><button type="button" class="toggle ${state.exRecurring?'on':''}" onclick="saveExForm();state.exRecurring=!state.exRecurring;render()"></button><span>🔁 Recurring</span></div></div>
     ${state.exRecurring?`<div class="form-group"><label>Interval</label><select id="ex_interval"><option value="monthly" ${ef.interval==='monthly'?'selected':''}>Monthly</option><option value="quarterly" ${ef.interval==='quarterly'?'selected':''}>Quarterly</option><option value="yearly" ${ef.interval==='yearly'?'selected':''}>Yearly</option></select></div>
     <div class="form-group"><div style="display:flex;align-items:center;gap:.5rem"><button type="button" class="toggle ${state.exPaid!==false?'on':''}" onclick="saveExForm();state.exPaid=!state.exPaid;render()"></button><span>Already paid today</span></div><div style="font-size:.75rem;color:var(--muted)">Logs expense now, sets next due automatically</div></div>
@@ -1208,16 +1288,19 @@ async function render(pushState=true){
     <div class="form-group"><label>Notify days before</label><input type="number" id="ex_notify" value="${ef.notify||7}"></div>`:''}
     <div class="form-group"><label>Receipt</label><div class="att-grid" id="att-grid"></div></div>
     <button class="btn btn-primary btn-block" type="submit">Save</button></form>`;
-    renderAttGrid('att-grid',null,null);
+    renderAttGrid('att-grid',null,null);svcPreview('ex');
 
   } else if(state.page==='editExpense'){
     const e=state.editingExpense;
+    await loadSvcCtx(state.vehicleId,e.id);
     app.innerHTML=`${navBar('vehicles')}<div class="page-title"><button class="icon-btn" title="Cancel" onclick="openVehicle(${state.vehicleId})">${icon('back')}</button><h1>Edit expense</h1></div>
     <form class="card" style="cursor:default" onsubmit="submitEditExpense(event)">
     <div class="form-group"><label>Date & Time</label><input type="datetime-local" id="eex_date" required value="${localDT(e.date)}" onclick="this.showPicker()"></div>
     <div class="form-group"><label>Amount (${curr})</label><input type="text" inputmode="decimal" id="eex_amount" required value="${e.amount}"></div>
     <div class="form-group"><label>Category</label><select id="eex_cat">${['Insurance','Service','Repair','Tires','Car Wash','Parking','Tolls','Tax','Other'].map(c=>`<option ${c===e.category?'selected':''}>${c}</option>`).join('')}</select></div>
-    <div class="form-group"><label>Notes</label><input id="eex_notes" value="${esc(e.notes||'')}"></div>
+    <div class="form-group"><label>Notes</label><input id="eex_notes" value="${esc(e.notes||'')}" oninput="svcPreview('eex')"></div>
+    ${odoField('eex',e.odometer)}
+    ${svcBlock('eex',state.svcCtx.linked)}
     ${e.recurring?`<div style="border-top:1px solid var(--border);padding-top:.75rem;margin-top:.75rem">
     <div style="font-size:.85rem;color:var(--accent);margin-bottom:.5rem">🔁 Recurring settings</div>
     <div class="form-group"><label>Interval</label><select id="eex_interval"><option value="monthly" ${e.interval==='monthly'?'selected':''}>Monthly</option><option value="quarterly" ${e.interval==='quarterly'?'selected':''}>Quarterly</option><option value="yearly" ${e.interval==='yearly'?'selected':''}>Yearly</option></select></div>
@@ -1227,7 +1310,7 @@ async function render(pushState=true){
     <div class="form-group"><label>Receipt</label><div class="att-grid" id="att-grid"></div></div>
     <button class="btn btn-primary btn-block" type="submit">Save</button>
     <button type="button" class="btn btn-block btn-danger" style="margin-top:.5rem" onclick="deleteExpense(${e.id})">Delete</button></form>`;
-    renderAttGrid('att-grid','expense',e.id);
+    renderAttGrid('att-grid','expense',e.id);svcPreview('eex');
 
   } else if(state.page==='importSelect'){
     app.innerHTML=`${navBar('')}<div class="header"><button class="back" onclick="openVehicle(${state.vehicleId})">← Back</button><h2>Import CSV</h2></div>
@@ -1249,7 +1332,7 @@ async function render(pushState=true){
     if(state.csvHeaders)setTimeout(renderMappedPreview,0);
 
   } else if(state.page==='importExpenses'){
-    const fields=[{key:'date',label:'Date *'},{key:'amount',label:'Amount *'},{key:'category',label:'Category'},{key:'notes',label:'Notes'}];
+    const fields=[{key:'date',label:'Date *'},{key:'amount',label:'Amount *'},{key:'category',label:'Category'},{key:'notes',label:'Notes'},{key:'odometer',label:'Odometer'}];
     app.innerHTML=`${navBar('')}<div class="header"><button class="back" onclick="openVehicle(${state.vehicleId})">← Back</button><h2>Import Expenses</h2></div>
     ${!state.csvHeaders?`<div class="card" style="cursor:default"><p style="font-size:.85rem;color:var(--muted);margin-bottom:1rem">Upload a CSV file with expense data. You will map columns in the next step.</p><input type="file" id="csv_file" accept=".csv,.txt" style="margin-bottom:1rem"><br><button class="btn btn-primary" onclick="uploadCSV()">Upload & Parse</button></div>`
     :`<div class="card" style="cursor:default"><h3 style="margin-bottom:.75rem">Map Columns</h3><p style="font-size:.85rem;color:var(--muted);margin-bottom:1rem">Assign your CSV columns to expense fields. Fields marked * are required.</p>
@@ -1592,10 +1675,12 @@ async function removeStation(id){
 }
 function editVehicle(id){state.vehicleId=id;state.page='editVehicle';render()}
 function goExpense(){state.page='addExpense';state.exRecurring=false;state.exPaid=true;state.exForm=null;render()}
-function saveExForm(){state.exForm={date:document.getElementById('ex_date')?.value,amount:document.getElementById('ex_amount')?.value,cat:document.getElementById('ex_cat')?.value,notes:document.getElementById('ex_notes')?.value,interval:document.getElementById('ex_interval')?.value,due:document.getElementById('ex_due')?.value,notify:document.getElementById('ex_notify')?.value}}
+function saveExForm(){state.exForm={date:document.getElementById('ex_date')?.value,amount:document.getElementById('ex_amount')?.value,cat:document.getElementById('ex_cat')?.value,notes:document.getElementById('ex_notes')?.value,interval:document.getElementById('ex_interval')?.value,due:document.getElementById('ex_due')?.value,notify:document.getElementById('ex_notify')?.value,odo:document.getElementById('ex_odo')?.value};state.svc=readSvc('ex')}
 async function submitExpense(e){
   e.preventDefault();
   const data={date:new Date(document.getElementById('ex_date').value).toISOString(),amount:+document.getElementById('ex_amount').value,category:document.getElementById('ex_cat').value,notes:document.getElementById('ex_notes').value};
+  const _odo=parseNum('ex_odo');if(_odo>0)data.odometer=_odo;
+  const _svc=readSvc('ex');if(_svc.on&&!_svc.months&&!_svc.km){alert('Set the service interval in months and/or km, or turn the reminder off.');return}
   if(state.exRecurring){
     const interval=document.getElementById('ex_interval').value;
     data.recurring=true;data.interval=interval;data.notifyDaysBefore=+document.getElementById('ex_notify').value||7;
@@ -1612,7 +1697,7 @@ async function submitExpense(e){
     }
   }
   const created=await api(`/vehicles/${state.vehicleId}/expenses`,{method:'POST',body:JSON.stringify(data)});
-  if(created&&created.id)await uploadPendingAtt('expense',created.id);
+  if(created&&created.id){await saveSvcReminder('ex',created,null);await uploadPendingAtt('expense',created.id);}
   openVehicle(state.vehicleId);
 }
 function editExpense(id,vehicleId){
@@ -1624,8 +1709,11 @@ async function submitEditExpense(e){
   e.preventDefault();
   const ex=state.editingExpense;
   const data={date:new Date(document.getElementById('eex_date').value).toISOString(),amount:parseNum('eex_amount'),category:document.getElementById('eex_cat').value,notes:document.getElementById('eex_notes').value};
+  const _odo=parseNum('eex_odo');data.odometer=_odo>0?_odo:null;
+  const _svc=readSvc('eex');if(_svc.on&&!_svc.months&&!_svc.km){alert('Set the service interval in months and/or km, or turn the reminder off.');return}
   if(ex.recurring){data.interval=document.getElementById('eex_interval').value;const due=document.getElementById('eex_due').value;if(due)data.nextDue=new Date(due).toISOString();data.notifyDaysBefore=+document.getElementById('eex_notify').value||7}
-  await api(`/expenses/${ex.id}`,{method:'PUT',body:JSON.stringify(data)});
+  const upd=await api(`/expenses/${ex.id}`,{method:'PUT',body:JSON.stringify(data)});
+  await saveSvcReminder('eex',upd||{...ex,...data},state.svcCtx&&state.svcCtx.linked);
   openVehicle(state.vehicleId);
 }
 async function deleteExpense(id){
@@ -1785,7 +1873,7 @@ async function loadDueSoon(){
     html+=`<div class="list-row" style="padding:.55rem 0;border-top:1px solid var(--border)"><span class="list-ic g">${icon('repeat')}</span><div style="flex:1;min-width:0"><strong>${esc(e.notes||e.category)}</strong><div style="font-size:.8rem;color:var(--muted)">${esc(e.vehicleName)} · ${formatDate(e.nextDue)} · ${money(e.amount,2)}</div></div><div style="display:flex;gap:.3rem"><button class="icon-btn" style="color:#10b981" title="Confirm payment" onclick="confirmRecurring(${e.id})">✓</button><button class="icon-btn" title="Edit amount & confirm" onclick="editConfirmRecurring(${e.id},${e.amount})">${icon('edit')}</button><button class="icon-btn" style="color:#ef4444" title="End recurring" onclick="endRecurring(${e.id})">■</button></div></div>`;
   });
   reminders.forEach(r=>{
-    html+=`<div class="list-row" style="padding:.55rem 0;border-top:1px solid var(--border)"><span class="list-ic">${icon('calendar')}</span><div style="flex:1;min-width:0"><strong>${esc(r.title)}</strong><div style="font-size:.8rem;color:var(--muted)">${esc(r.vehicleName)} · ${formatDate(r.dueDate)}</div></div><button class="icon-btn" style="color:#10b981" title="Mark as done" onclick="markReminderDoneDash(${r.id})">✓</button></div>`;
+    html+=`<div class="list-row" style="padding:.55rem 0;border-top:1px solid var(--border)"><span class="list-ic">${icon('calendar')}</span><div style="flex:1;min-width:0"><strong>${esc(r.title)}</strong><div style="font-size:.8rem;color:var(--muted)">${esc(r.vehicleName)} · ${reminderDueText(r,r.currentOdometer||0)}</div></div><button class="icon-btn" style="color:#10b981" title="Mark as done" onclick="markReminderDoneDash(${r.id})">✓</button></div>`;
   });
   html+='</div>';
   el.innerHTML=html;
@@ -1966,7 +2054,7 @@ async function doImport(){
   openVehicle(state.vehicleId);
 }
 function renderExpensePreview(){
-  const fields=['date','amount','category','notes'];
+  const fields=['date','amount','category','notes','odometer'];
   const mapping={};
   fields.forEach(f=>{const el=document.getElementById('map_'+f);if(el&&+el.value>=0)mapping[f]=+el.value});
   const el=document.getElementById('import-preview');
@@ -1976,7 +2064,7 @@ function renderExpensePreview(){
 }
 async function doImportExpenses(){
   const mapping={};
-  ['date','amount','category','notes'].forEach(f=>{const v=+document.getElementById('map_'+f).value;if(v>=0)mapping[f]=v});
+  ['date','amount','category','notes','odometer'].forEach(f=>{const el=document.getElementById('map_'+f);if(!el)return;const v=+el.value;if(v>=0)mapping[f]=v});
   if(!('date' in mapping)||!('amount' in mapping)){alert('Date and Amount are required');return}
   const dateFormat=document.getElementById('map_dateformat').value;
   const clearFirst=document.getElementById('import_clear').checked;
@@ -1999,13 +2087,12 @@ async function doRestore(input){
 
 async function loadRemindersSection(){
   const el=document.getElementById('reminders-section');if(!el)return;
-  let items;try{items=await api(`/vehicles/${state.vehicleId}/reminders`)}catch(e){return}
+  let items,cur=0;try{const [it,ex]=await Promise.all([api(`/vehicles/${state.vehicleId}/reminders`),api(`/vehicles/${state.vehicleId}/expenses`)]);items=it||[];cur=Math.max(0,...(state.fillups||[]).map(f=>f.odometer||0),...(ex||[]).map(e=>e.odometer||0));}catch(e){return}
   const upcoming=items.filter(r=>!r.done);
-  el.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;margin-top:1.5rem"><h2>Reminders</h2><button class="btn btn-sm btn-primary" onclick="showAddReminder()">+ Reminder</button></div>
+  el.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;margin-top:1.5rem"><h2>Reminders</h2><button class="btn btn-sm btn-primary" onclick="showAddReminder()">${icon('plus')} Reminder</button></div>
   <div id="reminder-form"></div>
-  ${upcoming.length?upcoming.map(r=>`<div class="card" style="cursor:default"><div style="display:flex;justify-content:space-between;align-items:center"><div><strong>${r.title}</strong><div style="font-size:.85rem;color:var(--muted)">${r.dueDate?'Due: '+new Date(r.dueDate).toLocaleDateString():''}${r.dueOdometer?' · At '+r.dueOdometer.toFixed(0)+' '+distUnit:''}${r.repeatMonths?' · ↻'+r.repeatMonths+'mo':''}${r.repeatKm?' · ↻'+r.repeatKm+distUnit:''}</div>${r.notes?'<div style="font-size:.8rem;color:var(--muted)">'+r.notes+'</div>':''}</div><div style="display:flex;gap:.25rem"><button class="btn btn-sm" style="background:#10b981" onclick="markReminderDone(${r.id})">✓</button><button class="btn btn-sm" style="background:#ef4444" onclick="deleteReminder(${r.id})">✕</button></div></div></div>`).join(''):'<p class="empty">No upcoming reminders.</p>'}`;
+  ${upcoming.length?upcoming.map(r=>`<div class="card" style="cursor:default${reminderOverdue(r,cur)?';border-color:#ef4444':''}"><div class="list-row"><span class="list-ic"${reminderOverdue(r,cur)?' style="background:rgba(239,68,68,.15);color:#ef4444"':''}>${icon('calendar')}</span><div style="flex:1;min-width:0"><strong>${esc(r.title)}</strong>${r.expenseId?' <span class="chip" style="padding:.05rem .45rem">from service</span>':''}<div style="font-size:.8rem;color:var(--muted)">${reminderDueText(r,cur)}</div>${r.notes?'<div style="font-size:.8rem;color:var(--muted)">'+esc(r.notes)+'</div>':''}</div><div style="display:flex;gap:.3rem"><button class="icon-btn" style="color:#10b981" title="Done – start the next interval from today" onclick="markReminderDone(${r.id})">✓</button><button class="icon-btn" style="color:#ef4444" title="Delete" onclick="deleteReminder(${r.id})">✕</button></div></div></div>`).join(''):'<p class="empty">No upcoming reminders.</p>'}`;
 }
-
 function showAddReminder(){
   document.getElementById('reminder-form').innerHTML=`<form class="card" style="cursor:default" onsubmit="submitReminder(event)">
   <div class="form-group"><label>Title</label><input id="rem_title" required placeholder="e.g. Oil change"></div>
